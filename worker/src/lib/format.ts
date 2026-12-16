@@ -5,17 +5,17 @@ export function toPersianDigits(input: string | number): string {
 }
 
 /**
- * Forces RTL base direction in Telegram messages & inline buttons using RLM (\u200F).
+ * Forces RTL base direction in Telegram messages & inline buttons using RLM (\u200F) at both ends.
  */
 export function rtl(text: string): string {
-  return `\u200F${text}`;
+  return `\u200F${text}\u200F`;
 }
 
 /**
- * Isolates a mixed Persian/English segment in RTL context using RLI (\u2067) ... PDI (\u2069).
+ * Isolates a mixed Persian/English segment in RTL context using RLE (\u202B) ... PDF (\u202C).
  */
 export function rtlIsolate(text: string): string {
-  return `\u2067${text}\u2069`;
+  return `\u202B${text}\u202C`;
 }
 
 export function formatToman(amount: number): string {
