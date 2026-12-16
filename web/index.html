@@ -60,7 +60,10 @@
       <form id="login-form" style="display:flex;flex-direction:column;gap:0.85rem;">
         <div class="field">
           <label for="login-api-base">آدرس Worker API</label>
-          <input id="login-api-base" class="input mono" type="url" placeholder="https://techmarket-worker.workers.dev" />
+          <div style="display:flex;gap:0.5rem;">
+            <input id="login-api-base" class="input mono" type="url" placeholder="https://techmarket-worker.workers.dev" />
+            <button id="login-check-api-btn" type="button" class="btn btn-sm">بررسی</button>
+          </div>
         </div>
         <div class="field">
           <label for="login-username">نام کاربری</label>
@@ -71,6 +74,42 @@
           <input id="login-password" class="input" type="password" required autocomplete="current-password" />
         </div>
         <button class="btn btn-primary" type="submit">ورود به داشبورد</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- First-Login Account Customization Screen -->
+  <section id="first-login-screen" class="login-shell hidden">
+    <div class="login-card" style="max-width:440px;">
+      <div class="login-header">
+        <div>
+          <div class="brand-title">تک‌مارکت</div>
+          <span class="badge-version mono">v0.5.0-beta</span>
+        </div>
+        <span class="badge badge-warning">تکمیل حساب (ورود اول)</span>
+      </div>
+
+      <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:0;">
+        شما با نام کاربری پیش‌فرض وارد شده‌اید. لطفاً نام کاربری و رمز عبور اختصاصی خود را تنظیم کنید.
+      </p>
+
+      <form id="first-login-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <div class="field">
+          <label for="fl-current-password">رمز عبور فعلی</label>
+          <input id="fl-current-password" class="input" type="password" required autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="fl-username">نام کاربری جدید</label>
+          <input id="fl-username" class="input" type="text" required minlength="3" maxlength="32" placeholder="حداقل ۳ کاراکتر" />
+        </div>
+        <div class="field">
+          <label for="fl-new-password">رمز عبور جدید</label>
+          <input id="fl-new-password" class="input" type="password" required minlength="8" placeholder="حداقل ۸ کاراکتر" autocomplete="new-password" />
+        </div>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="btn btn-primary" type="submit" style="flex:1;">ذخیره و ورود به داشبورد</button>
+          <button id="fl-skip-btn" class="btn" type="button">فعلاً رد شو</button>
+        </div>
       </form>
     </div>
   </section>

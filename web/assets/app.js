@@ -41,6 +41,10 @@ const setupResult = document.getElementById('setup-result');
 const setupCredsList = document.getElementById('setup-creds-list');
 const setupToLoginBtn = document.getElementById('setup-to-login-btn');
 const loginScreen = document.getElementById('login-screen');
+const loginCheckApiBtn = document.getElementById('login-check-api-btn');
+const firstLoginScreen = document.getElementById('first-login-screen');
+const firstLoginForm = document.getElementById('first-login-form');
+const flSkipBtn = document.getElementById('fl-skip-btn');
 const appShell = document.getElementById('app-shell');
 const loginForm = document.getElementById('login-form');
 const apiBaseInput = document.getElementById('login-api-base');
@@ -454,7 +458,27 @@ async function loadAuditLogs() {
   }
 }
 
+function enterDashboard(username) {
+  if (adminUsernameEl) adminUsernameEl.textContent = `ادمین: ${username}`;
+  setupScreen?.classList.add('hidden');
+  loginScreen?.classList.add('hidden');
+  firstLoginScreen?.classList.add('hidden');
+  appShell?.classList.remove('hidden');
+  switchSection('orders');
+}
+
 // Event Listeners
+loginCheckApiBtn?.addEventListener('click', () => {
+  setApiBase(apiBaseInput?.value || '');
+  if (setupApiBaseInput) setupApiBaseInput.value = getApiBase();
+  checkSetupStatus(true);
+});
+
+apiBaseInput?.addEventListener('change', () => {
+  setApiBase(apiBaseInput.value || '');
+  if (setupApiBaseInput) setupApiBaseInput.value = getApiBase();
+});
+
 loginForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   setApiBase(apiBaseInput?.value || '');
@@ -467,13 +491,48 @@ loginForm?.addEventListener('submit', async (e) => {
       body: JSON.stringify({ username, password }),
     });
     setSession(data.token, data.admin.username);
-    if (adminUsernameEl) adminUsernameEl.textContent = `ادمین: ${data.admin.username}`;
-    loginScreen?.classList.add('hidden');
-    appShell?.classList.remove('hidden');
-    switchSection('orders');
+
+    if (data.admin.username === 'Admin1' || data.admin.username === 'Admin2') {
+      const flCurrent = document.getElementById('fl-current-password');
+      if (flCurrent) flCurrent.value = password;
+      loginScreen?.classList.add('hidden');
+      firstLoginScreen?.classList.remove('hidden');
+      return;
+    }
+
+    enterDashboard(data.admin.username);
   } catch (err) {
     showToast(err.message || 'ورود ناموفق بود', true);
   }
+});
+
+firstLoginForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const currentPassword = document.getElementById('fl-current-password').value;
+    const username = document.getElementById('fl-username').value.trim();
+    const newPassword = document.getElementById('fl-new-password').value;
+
+    const res = await api('/api/admin/account', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: currentPassword,
+        username,
+        new_password: newPassword,
+      }),
+    });
+
+    setSession(res.token, res.admin.username);
+    firstLoginForm.reset();
+    showToast('نام کاربری و رمز عبور اختصاصی شما ذخیره شد.');
+    enterDashboard(res.admin.username);
+  } catch (err) {
+    showToast(err.message || 'خطا در بروزرسانی حساب', true);
+  }
+});
+
+flSkipBtn?.addEventListener('click', () => {
+  enterDashboard(getAdminUser() || '');
 });
 
 logoutBtn?.addEventListener('click', () => {
@@ -657,27 +716,30 @@ document.getElementById('account-form')?.addEventListener('submit', async (e) =>
   }
 });
 
-async function checkSetupStatus() {
+async function checkSetupStatus(notifyOnConnect = false) {
   try {
     const res = await apiRequest('/api/setup/status');
     if (res.initialized === false) {
       loginScreen?.classList.add('hidden');
       setupScreen?.classList.remove('hidden');
+      if (notifyOnConnect) showToast('اتصال برقرار شد — آماده راه‌اندازی اولیه.');
     } else {
       setupScreen?.classList.add('hidden');
       loginScreen?.classList.remove('hidden');
+      if (notifyOnConnect) showToast('سیستم قبلاً راه‌اندازی شده است. لطفاً وارد شوید.');
     }
   } catch {
     // Fallback to login screen if API base is not reachable yet
     setupScreen?.classList.add('hidden');
     loginScreen?.classList.remove('hidden');
+    if (notifyOnConnect) showToast('عدم دسترسی به Worker API. آدرس را بررسی کنید.', true);
   }
 }
 
 setupRecheckBtn?.addEventListener('click', () => {
   setApiBase(setupApiBaseInput?.value || '');
   if (apiBaseInput) apiBaseInput.value = getApiBase();
-  checkSetupStatus();
+  checkSetupStatus(true);
 });
 
 setupInitBtn?.addEventListener('click', async () => {
