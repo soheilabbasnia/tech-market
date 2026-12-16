@@ -165,3 +165,41 @@ serviceTypesRoutes.put('/service-types/:id', async (c) => {
 
   return c.json({ ok: true, service_type: updated });
 });
+
+serviceTypesRoutes.delete('/service-types/:id', async (c) => {
+  const serviceTypeId = Number(c.req.param('id'));
+  if (!Number.isInteger(serviceTypeId) || serviceTypeId <= 0) {
+    return c.json({ error: 'Invalid service type id' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare('SELECT id, title FROM service_types WHERE id = ?')
+    .bind(serviceTypeId)
+    .first<{ id: number; title: string }>();
+
+  if (!existing) {
+    return c.json({ error: 'نوع سرویس یافت نشد' }, 404);
+  }
+
+  const planCount = await c.env.DB.prepare(
+    'SELECT COUNT(*) AS count FROM plans WHERE service_type_id = ?'
+  )
+    .bind(serviceTypeId)
+    .first<{ count: number }>();
+
+  if ((planCount?.count ?? 0) > 0) {
+    return c.json(
+      { error: 'ابتدا پلن‌های زیرمجموعه این نوع سرویس را حذف کنید' },
+      409
+    );
+  }
+
+  await c.env.DB.prepare('DELETE FROM service_types WHERE id = ?').bind(serviceTypeId).run();
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'DELETE_SERVICE_TYPE', {
+    service_type_id: serviceTypeId,
+    title: existing.title,
+  });
+
+  return c.json({ ok: true, deleted_id: serviceTypeId });
+});

@@ -294,3 +294,44 @@ plansRoutes.put('/plans/:id', async (c) => {
 
   return c.json({ ok: true, plan: updated });
 });
+
+plansRoutes.delete('/plans/:id', async (c) => {
+  const planId = Number(c.req.param('id'));
+  if (!Number.isInteger(planId) || planId <= 0) {
+    return c.json({ error: 'Invalid plan id' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare('SELECT id, title FROM plans WHERE id = ?')
+    .bind(planId)
+    .first<{ id: number; title: string }>();
+
+  if (!existing) {
+    return c.json({ error: 'پلن یافت نشد' }, 404);
+  }
+
+  const orderCount = await c.env.DB.prepare(
+    'SELECT COUNT(*) AS count FROM orders WHERE plan_id = ?'
+  )
+    .bind(planId)
+    .first<{ count: number }>();
+
+  if ((orderCount?.count ?? 0) > 0) {
+    return c.json(
+      { error: 'این پلن دارای سفارش ثبت‌شده است و قابل حذف نیست؛ می‌توانید آن را غیرفعال کنید' },
+      409
+    );
+  }
+
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE plans SET gift_plan_id = NULL WHERE gift_plan_id = ?').bind(planId),
+    c.env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(planId),
+  ]);
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'DELETE_PLAN', {
+    plan_id: planId,
+    title: existing.title,
+  });
+
+  return c.json({ ok: true, deleted_id: planId });
+});

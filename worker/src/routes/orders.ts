@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { logAudit } from '../lib/audit';
 import type { AppContext, OrderRow, OrderStatus } from '../types';
 
 export const ordersRoutes = new Hono<AppContext>();
@@ -133,4 +134,36 @@ ordersRoutes.get('/orders/:id/receipt', async (c) => {
       'X-Content-Type-Options': 'nosniff',
     },
   });
+});
+
+ordersRoutes.delete('/orders/:id', async (c) => {
+  const orderId = Number(c.req.param('id'));
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    return c.json({ error: 'Invalid order id' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare(
+    'SELECT id, order_code, status FROM orders WHERE id = ?'
+  )
+    .bind(orderId)
+    .first<{ id: number; order_code: string; status: OrderStatus }>();
+
+  if (!existing) {
+    return c.json({ error: 'سفارش یافت نشد' }, 404);
+  }
+
+  if (existing.status === 'approved') {
+    return c.json({ error: 'سفارش تاییدشده قابل حذف نیست' }, 409);
+  }
+
+  await c.env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(orderId).run();
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'DELETE_ORDER', {
+    order_id: orderId,
+    order_code: existing.order_code,
+    status: existing.status,
+  });
+
+  return c.json({ ok: true, deleted_id: orderId });
 });

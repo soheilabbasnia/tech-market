@@ -173,13 +173,27 @@ async function loadOrders() {
 
     tr.appendChild(el('td', {}, formatPersianDate(order.created_at)));
 
-    const actionTd = el('td');
+    const actionTd = el('td', { style: 'display:flex;gap:0.35rem;align-items:center;' });
     if (order.receipt_file_id) {
       const btn = el('button', { type: 'button', class: 'btn btn-sm' }, 'مشاهده رسید');
       btn.addEventListener('click', () => openReceiptModal(order));
       actionTd.appendChild(btn);
     } else {
       actionTd.appendChild(el('span', { style: 'color: var(--text-muted);' }, 'بدون رسید'));
+    }
+    if (order.status !== 'approved') {
+      const delBtn = el('button', { type: 'button', class: 'btn btn-sm btn-danger' }, 'حذف');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`آیا از حذف سفارش ${order.order_code} مطمئن هستید؟`)) return;
+        try {
+          await api(`/api/admin/orders/${order.id}`, { method: 'DELETE' });
+          showToast('سفارش حذف شد.');
+          await loadOrders();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      actionTd.appendChild(delBtn);
     }
     tr.appendChild(actionTd);
     tbody.appendChild(tr);
@@ -371,8 +385,21 @@ async function loadCatalog() {
         showToast('وضعیت دسته‌بندی به‌روزرسانی شد.');
         await loadCatalog();
       });
+      const delBtn = el('button', { type: 'button', class: 'btn btn-sm btn-danger' }, 'حذف');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`آیا از حذف دسته‌بندی «${c.title}» مطمئن هستید؟`)) return;
+        try {
+          await api(`/api/admin/categories/${c.id}`, { method: 'DELETE' });
+          showToast('دسته‌بندی حذف شد.');
+          if (editingCategoryId === c.id) resetCategoryForm();
+          await loadCatalog();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
       actTd.appendChild(editBtn);
       actTd.appendChild(toggleBtn);
+      actTd.appendChild(delBtn);
       tr.appendChild(actTd);
       catBody.appendChild(tr);
     }
@@ -405,8 +432,21 @@ async function loadCatalog() {
         showToast('وضعیت نوع سرویس به‌روزرسانی شد.');
         await loadCatalog();
       });
+      const delBtn = el('button', { type: 'button', class: 'btn btn-sm btn-danger' }, 'حذف');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`آیا از حذف نوع سرویس «${st.title}» مطمئن هستید؟`)) return;
+        try {
+          await api(`/api/admin/service-types/${st.id}`, { method: 'DELETE' });
+          showToast('نوع سرویس حذف شد.');
+          if (editingServiceTypeId === st.id) resetServiceTypeForm();
+          await loadCatalog();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
       actTd.appendChild(editBtn);
       actTd.appendChild(toggleBtn);
+      actTd.appendChild(delBtn);
       tr.appendChild(actTd);
       stBody.appendChild(tr);
     }
@@ -447,8 +487,21 @@ async function loadCatalog() {
         showToast('وضعیت پلن به‌روزرسانی شد.');
         await loadCatalog();
       });
+      const delBtn = el('button', { type: 'button', class: 'btn btn-sm btn-danger' }, 'حذف');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`آیا از حذف پلن «${p.title}» مطمئن هستید؟`)) return;
+        try {
+          await api(`/api/admin/plans/${p.id}`, { method: 'DELETE' });
+          showToast('پلن حذف شد.');
+          if (editingPlanId === p.id) resetPlanForm();
+          await loadCatalog();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
       actTd.appendChild(editBtn);
       actTd.appendChild(toggleBtn);
+      actTd.appendChild(delBtn);
       tr.appendChild(actTd);
       planBody.appendChild(tr);
     }
@@ -499,14 +552,36 @@ async function loadInventoryItems() {
     tr.appendChild(el('td', {}, item.added_by));
     tr.appendChild(el('td', {}, formatPersianDate(item.created_at)));
 
-    const actTd = el('td');
+    const actTd = el('td', { style: 'display:flex;gap:0.35rem;' });
     if (item.status === 'available') {
+      const editBtn = el('button', { type: 'button', class: 'btn btn-sm' }, 'ویرایش');
+      editBtn.addEventListener('click', async () => {
+        const nextContent = prompt('محتوای جدید آیتم را وارد کنید:', item.content);
+        if (nextContent === null) return;
+        const trimmed = nextContent.trim();
+        if (!trimmed) {
+          showToast('محتوا نمی‌تواند خالی باشد.', true);
+          return;
+        }
+        try {
+          await api(`/api/admin/inventory/${item.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ content: trimmed }),
+          });
+          showToast('آیتم انبار ویرایش شد.');
+          await loadInventorySection();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
       const delBtn = el('button', { type: 'button', class: 'btn btn-sm btn-danger' }, 'حذف');
       delBtn.addEventListener('click', async () => {
+        if (!confirm('آیا از حذف این آیتم مطمئن هستید؟')) return;
         await api(`/api/admin/inventory/${item.id}`, { method: 'DELETE' });
         showToast('آیتم از انبار حذف شد.');
         await loadInventorySection();
       });
+      actTd.appendChild(editBtn);
       actTd.appendChild(delBtn);
     } else {
       actTd.appendChild(el('span', { style: 'color:var(--text-muted);' }, '—'));

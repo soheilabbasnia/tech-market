@@ -186,3 +186,50 @@ inventoryRoutes.delete('/inventory/:id', async (c) => {
 
   return c.json({ ok: true, deleted_id: itemId });
 });
+
+inventoryRoutes.put('/inventory/:id', async (c) => {
+  const itemId = Number(c.req.param('id'));
+  if (!Number.isInteger(itemId) || itemId <= 0) {
+    return c.json({ error: 'Invalid inventory item id' }, 400);
+  }
+
+  let body: { content?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const content = typeof body.content === 'string' ? body.content.trim() : '';
+  if (!content) {
+    return c.json({ error: 'محتوای آیتم نمی‌تواند خالی باشد' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare(
+    'SELECT id, plan_id, status FROM inventory WHERE id = ?'
+  )
+    .bind(itemId)
+    .first<Pick<InventoryRow, 'id' | 'plan_id' | 'status'>>();
+
+  if (!existing) {
+    return c.json({ error: 'آیتم انبار یافت نشد' }, 404);
+  }
+
+  if (existing.status === 'sold') {
+    return c.json({ error: 'آیتم فروخته‌شده قابل ویرایش نیست' }, 409);
+  }
+
+  const updated = await c.env.DB.prepare(
+    "UPDATE inventory SET content = ? WHERE id = ? AND status = 'available' RETURNING id, plan_id, content, status, order_id, added_by, created_at"
+  )
+    .bind(content, itemId)
+    .first<InventoryRow>();
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'UPDATE_INVENTORY_ITEM', {
+    inventory_id: itemId,
+    plan_id: existing.plan_id,
+  });
+
+  return c.json({ ok: true, item: updated });
+});

@@ -101,3 +101,44 @@ categoriesRoutes.put('/categories/:id', async (c) => {
 
   return c.json({ ok: true, category: updated });
 });
+
+categoriesRoutes.delete('/categories/:id', async (c) => {
+  const categoryId = Number(c.req.param('id'));
+  if (!Number.isInteger(categoryId) || categoryId <= 0) {
+    return c.json({ error: 'Invalid category id' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare('SELECT id, title FROM categories WHERE id = ?')
+    .bind(categoryId)
+    .first<{ id: number; title: string }>();
+
+  if (!existing) {
+    return c.json({ error: 'دسته‌بندی یافت نشد' }, 404);
+  }
+
+  const [stCount, planCount] = await Promise.all([
+    c.env.DB.prepare('SELECT COUNT(*) AS count FROM service_types WHERE category_id = ?')
+      .bind(categoryId)
+      .first<{ count: number }>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS count FROM plans WHERE category_id = ?')
+      .bind(categoryId)
+      .first<{ count: number }>(),
+  ]);
+
+  if ((stCount?.count ?? 0) > 0 || (planCount?.count ?? 0) > 0) {
+    return c.json(
+      { error: 'ابتدا انواع سرویس و پلن‌های زیرمجموعه این دسته‌بندی را حذف کنید' },
+      409
+    );
+  }
+
+  await c.env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(categoryId).run();
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'DELETE_CATEGORY', {
+    category_id: categoryId,
+    title: existing.title,
+  });
+
+  return c.json({ ok: true, deleted_id: categoryId });
+});
