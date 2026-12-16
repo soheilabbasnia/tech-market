@@ -134,8 +134,37 @@ async function loadActiveSection() {
   }
 }
 
+function makeRowCheckbox(cls, id) {
+  const td = el('td');
+  const cb = el('input', { type: 'checkbox', class: cls, value: String(id) });
+  td.appendChild(cb);
+  return td;
+}
+
+function getCheckedIds(cls) {
+  return Array.from(document.querySelectorAll(`.${cls}:checked`))
+    .map((cb) => Number(cb.value))
+    .filter((n) => Number.isInteger(n) && n > 0);
+}
+
+function bindSelectAll(masterId, itemCls) {
+  const master = document.getElementById(masterId);
+  if (!master) return;
+  master.addEventListener('change', () => {
+    document.querySelectorAll(`.${itemCls}`).forEach((cb) => {
+      cb.checked = master.checked;
+    });
+  });
+}
+
+function resetMasterCheckbox(masterId) {
+  const master = document.getElementById(masterId);
+  if (master) master.checked = false;
+}
+
 // 1. Orders
 async function loadOrders() {
+  resetMasterCheckbox('orders-check-all');
   const status = document.getElementById('orders-status-filter')?.value || '';
   const query = status ? `?status=${encodeURIComponent(status)}&limit=50` : '?limit=50';
   const data = await api(`/api/admin/orders${query}`);
@@ -155,6 +184,7 @@ async function loadOrders() {
 
   for (const order of data.orders || []) {
     const tr = el('tr');
+    tr.appendChild(makeRowCheckbox('order-row-cb', order.id));
     tr.appendChild(el('td', { class: 'mono' }, order.order_code));
     tr.appendChild(
       el(
@@ -201,7 +231,7 @@ async function loadOrders() {
 
   if ((data.orders || []).length === 0) {
     const tr = el('tr');
-    const td = el('td', { colspan: '7', style: 'text-align:center;color:var(--text-muted);' }, 'سفارشی یافت نشد.');
+    const td = el('td', { colspan: '8', style: 'text-align:center;color:var(--text-muted);' }, 'سفارشی یافت نشد.');
     tr.appendChild(td);
     tbody.appendChild(tr);
   }
@@ -360,11 +390,13 @@ async function loadCatalog() {
   populateGiftSelect(editingPlanId);
 
   // Render Categories table
+  resetMasterCheckbox('cat-check-all');
   const catBody = document.getElementById('categories-tbody');
   if (catBody) {
     catBody.replaceChildren();
     for (const c of cachedCategories) {
       const tr = el('tr');
+      tr.appendChild(makeRowCheckbox('cat-row-cb', c.id));
       tr.appendChild(el('td', {}, `${c.emoji || '📦'} ${c.title}`));
       tr.appendChild(el('td', {}, toPersianDigits(c.sort_order)));
       const stTd = el('td');
@@ -406,11 +438,13 @@ async function loadCatalog() {
   }
 
   // Render Service Types table
+  resetMasterCheckbox('st-check-all');
   const stBody = document.getElementById('service-types-tbody');
   if (stBody) {
     stBody.replaceChildren();
     for (const st of cachedServiceTypes) {
       const tr = el('tr');
+      tr.appendChild(makeRowCheckbox('st-row-cb', st.id));
       tr.appendChild(el('td', {}, `${st.emoji || '🔹'} ${st.title}`));
       tr.appendChild(el('td', {}, st.category_title));
       tr.appendChild(el('td', {}, toPersianDigits(st.sort_order)));
@@ -453,11 +487,13 @@ async function loadCatalog() {
   }
 
   // Render Plans table
+  resetMasterCheckbox('plan-check-all');
   const planBody = document.getElementById('plans-tbody');
   if (planBody) {
     planBody.replaceChildren();
     for (const p of cachedPlans) {
       const tr = el('tr');
+      tr.appendChild(makeRowCheckbox('plan-row-cb', p.id));
       tr.appendChild(el('td', {}, p.title));
       tr.appendChild(
         el('td', {}, p.service_type_title ? `${p.category_title} / ${p.service_type_title}` : p.category_title)
@@ -540,9 +576,11 @@ async function loadInventoryItems() {
   document.getElementById('inv-sold').textContent = formatPersianNumber(data.summary?.sold ?? 0);
   document.getElementById('inv-total').textContent = formatPersianNumber(data.summary?.total ?? 0);
 
+  resetMasterCheckbox('inv-check-all');
   tbody.replaceChildren();
   for (const item of data.items || []) {
     const tr = el('tr');
+    tr.appendChild(makeRowCheckbox('inv-row-cb', item.id));
     tr.appendChild(el('td', { class: 'mono' }, item.content.length > 48 ? `${item.content.slice(0, 48)}...` : item.content));
     const stTd = el('td');
     stTd.appendChild(
@@ -997,6 +1035,102 @@ setupToLoginBtn?.addEventListener('click', () => {
 
 // Attach live thousand separator (,) on numeric price input
 attachThousandSeparator(document.getElementById('plan-price'));
+
+// Bind Select-All & Bulk Actions
+bindSelectAll('orders-check-all', 'order-row-cb');
+bindSelectAll('cat-check-all', 'cat-row-cb');
+bindSelectAll('st-check-all', 'st-row-cb');
+bindSelectAll('plan-check-all', 'plan-row-cb');
+bindSelectAll('inv-check-all', 'inv-row-cb');
+
+document.getElementById('orders-bulk-delete-btn')?.addEventListener('click', async () => {
+  const ids = getCheckedIds('order-row-cb');
+  if (ids.length === 0) return showToast('حداقل یک سفارش انتخاب کنید.', true);
+  if (!confirm(`آیا از حذف ${formatPersianNumber(ids.length)} سفارش انتخاب‌شده مطمئن هستید؟ (سفارش‌های تاییدشده حذف نمی‌شوند)`)) return;
+  try {
+    const res = await api('/api/admin/orders/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ ids, action: 'delete' }),
+    });
+    showToast(`${formatPersianNumber(res.deleted_count)} سفارش حذف شد.`);
+    await loadOrders();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+document.querySelectorAll('.bulk-cat-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const ids = getCheckedIds('cat-row-cb');
+    const action = btn.dataset.action;
+    if (ids.length === 0) return showToast('حداقل یک دسته‌بندی انتخاب کنید.', true);
+    if (action === 'delete' && !confirm(`آیا از حذف گروهی ${formatPersianNumber(ids.length)} دسته‌بندی مطمئن هستید؟`)) return;
+    try {
+      const res = await api('/api/admin/categories/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ ids, action }),
+      });
+      showToast(`عملیات روی ${formatPersianNumber(res.affected_count)} دسته‌بندی انجام شد.`);
+      await loadCatalog();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+});
+
+document.querySelectorAll('.bulk-st-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const ids = getCheckedIds('st-row-cb');
+    const action = btn.dataset.action;
+    if (ids.length === 0) return showToast('حداقل یک نوع سرویس انتخاب کنید.', true);
+    if (action === 'delete' && !confirm(`آیا از حذف گروهی ${formatPersianNumber(ids.length)} نوع سرویس مطمئن هستید؟`)) return;
+    try {
+      const res = await api('/api/admin/service-types/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ ids, action }),
+      });
+      showToast(`عملیات روی ${formatPersianNumber(res.affected_count)} نوع سرویس انجام شد.`);
+      await loadCatalog();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+});
+
+document.querySelectorAll('.bulk-plan-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const ids = getCheckedIds('plan-row-cb');
+    const action = btn.dataset.action;
+    if (ids.length === 0) return showToast('حداقل یک پلن انتخاب کنید.', true);
+    if (action === 'delete' && !confirm(`آیا از حذف گروهی ${formatPersianNumber(ids.length)} پلن مطمئن هستید؟`)) return;
+    try {
+      const res = await api('/api/admin/plans/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ ids, action }),
+      });
+      showToast(`عملیات روی ${formatPersianNumber(res.affected_count)} پلن انجام شد.`);
+      await loadCatalog();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+});
+
+document.getElementById('inv-bulk-delete-btn')?.addEventListener('click', async () => {
+  const ids = getCheckedIds('inv-row-cb');
+  if (ids.length === 0) return showToast('حداقل یک آیتم انبار انتخاب کنید.', true);
+  if (!confirm(`آیا از حذف ${formatPersianNumber(ids.length)} آیتم انتخاب‌شده مطمئن هستید؟`)) return;
+  try {
+    const res = await api('/api/admin/inventory/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    });
+    showToast(`${formatPersianNumber(res.deleted_count)} آیتم حذف شد.`);
+    await loadInventorySection();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
 
 // Boot
 if (apiBaseInput) apiBaseInput.value = getApiBase();

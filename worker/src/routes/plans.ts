@@ -335,3 +335,62 @@ plansRoutes.delete('/plans/:id', async (c) => {
 
   return c.json({ ok: true, deleted_id: planId });
 });
+
+plansRoutes.post('/plans/bulk', async (c) => {
+  let body: { ids?: unknown; action?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const ids = Array.isArray(body.ids)
+    ? [...new Set(body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+    : [];
+  const action = body.action;
+
+  if (ids.length === 0 || ids.length > 100) {
+    return c.json({ error: 'بین ۱ تا ۱۰۰ شناسه معتبر انتخاب کنید' }, 400);
+  }
+  if (action !== 'activate' && action !== 'deactivate' && action !== 'delete') {
+    return c.json({ error: 'عملیات نامعتبر است' }, 400);
+  }
+
+  let affected = 0;
+  let skipped = 0;
+
+  if (action === 'activate' || action === 'deactivate') {
+    const val = action === 'activate' ? 1 : 0;
+    const res = await c.env.DB.batch(
+      ids.map((id) => c.env.DB.prepare('UPDATE plans SET is_active = ? WHERE id = ?').bind(val, id))
+    );
+    affected = res.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
+  } else {
+    for (const id of ids) {
+      const orderCount = await c.env.DB.prepare(
+        'SELECT COUNT(*) AS count FROM orders WHERE plan_id = ?'
+      )
+        .bind(id)
+        .first<{ count: number }>();
+      if ((orderCount?.count ?? 0) > 0) {
+        skipped++;
+        continue;
+      }
+      await c.env.DB.batch([
+        c.env.DB.prepare('UPDATE plans SET gift_plan_id = NULL WHERE gift_plan_id = ?').bind(id),
+        c.env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(id),
+      ]);
+      affected++;
+    }
+  }
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'BULK_PLANS_ACTION', {
+    action,
+    requested_count: ids.length,
+    affected_count: affected,
+    skipped_count: skipped,
+  });
+
+  return c.json({ ok: true, affected_count: affected, skipped_count: skipped });
+});

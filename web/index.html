@@ -182,7 +182,8 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">لیست سفارش‌ها</h2>
-              <div style="display:flex;gap:0.5rem;align-items:center;">
+              <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <button id="orders-bulk-delete-btn" type="button" class="btn btn-sm btn-danger">حذف انتخاب‌شده‌ها</button>
                 <select id="orders-status-filter" class="select" style="width:auto;">
                   <option value="">همه وضعیت‌ها</option>
                   <option value="pending_approval">در انتظار تایید</option>
@@ -197,13 +198,14 @@
               <table class="table">
                 <thead>
                   <tr>
+                    <th><input id="orders-check-all" type="checkbox" aria-label="انتخاب همه سفارش‌ها" /></th>
                     <th>کد سفارش</th>
                     <th>کاربر</th>
                     <th>پلن</th>
                     <th>مبلغ</th>
                     <th>وضعیت</th>
                     <th>تاریخ</th>
-                    <th>رسید</th>
+                    <th>رسید / عملیات</th>
                   </tr>
                 </thead>
                 <tbody id="orders-tbody"></tbody>
@@ -337,30 +339,51 @@
           </div>
 
           <div class="card" style="margin-top:1rem;">
-            <div class="card-header"><h2 class="card-title">دسته‌بندی‌ها (سطح ۱)</h2></div>
+            <div class="card-header">
+              <h2 class="card-title">دسته‌بندی‌ها (سطح ۱)</h2>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm bulk-cat-btn" data-action="activate">فعال‌سازی گروهی</button>
+                <button type="button" class="btn btn-sm bulk-cat-btn" data-action="deactivate">غیرفعال‌سازی گروهی</button>
+                <button type="button" class="btn btn-sm btn-danger bulk-cat-btn" data-action="delete">حذف گروهی</button>
+              </div>
+            </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>عنوان</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <thead><tr><th><input id="cat-check-all" type="checkbox" aria-label="انتخاب همه دسته‌بندی‌ها" /></th><th>عنوان</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                 <tbody id="categories-tbody"></tbody>
               </table>
             </div>
           </div>
 
           <div class="card" style="margin-top:1rem;">
-            <div class="card-header"><h2 class="card-title">انواع سرویس (سطح ۲)</h2></div>
+            <div class="card-header">
+              <h2 class="card-title">انواع سرویس (سطح ۲)</h2>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm bulk-st-btn" data-action="activate">فعال‌سازی گروهی</button>
+                <button type="button" class="btn btn-sm bulk-st-btn" data-action="deactivate">غیرفعال‌سازی گروهی</button>
+                <button type="button" class="btn btn-sm btn-danger bulk-st-btn" data-action="delete">حذف گروهی</button>
+              </div>
+            </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>عنوان</th><th>دسته‌بندی</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <thead><tr><th><input id="st-check-all" type="checkbox" aria-label="انتخاب همه انواع سرویس" /></th><th>عنوان</th><th>دسته‌بندی</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                 <tbody id="service-types-tbody"></tbody>
               </table>
             </div>
           </div>
 
           <div class="card" style="margin-top:1rem;">
-            <div class="card-header"><h2 class="card-title">پلن‌ها (سطح ۳)</h2></div>
+            <div class="card-header">
+              <h2 class="card-title">پلن‌ها (سطح ۳)</h2>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm bulk-plan-btn" data-action="activate">فعال‌سازی گروهی</button>
+                <button type="button" class="btn btn-sm bulk-plan-btn" data-action="deactivate">غیرفعال‌سازی گروهی</button>
+                <button type="button" class="btn btn-sm btn-danger bulk-plan-btn" data-action="delete">حذف گروهی</button>
+              </div>
+            </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>عنوان</th><th>دسته / سرویس</th><th>قیمت</th><th>تحویل</th><th>موجودی</th><th>هدیه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <thead><tr><th><input id="plan-check-all" type="checkbox" aria-label="انتخاب همه پلن‌ها" /></th><th>عنوان</th><th>دسته / سرویس</th><th>قیمت</th><th>تحویل</th><th>موجودی</th><th>هدیه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                 <tbody id="plans-tbody"></tbody>
               </table>
             </div>
@@ -393,10 +416,13 @@
           </div>
 
           <div class="card" style="margin-top:1rem;">
-            <div class="card-header"><h2 class="card-title">آیتم‌های انبار</h2></div>
+            <div class="card-header">
+              <h2 class="card-title">آیتم‌های انبار</h2>
+              <button id="inv-bulk-delete-btn" type="button" class="btn btn-sm btn-danger">حذف انتخاب‌شده‌ها</button>
+            </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>محتوا</th><th>وضعیت</th><th>ثبت‌کننده</th><th>تاریخ</th><th>عملیات</th></tr></thead>
+                <thead><tr><th><input id="inv-check-all" type="checkbox" aria-label="انتخاب همه آیتم‌های انبار" /></th><th>محتوا</th><th>وضعیت</th><th>ثبت‌کننده</th><th>تاریخ</th><th>عملیات</th></tr></thead>
                 <tbody id="inventory-tbody"></tbody>
               </table>
             </div>

@@ -167,3 +167,42 @@ ordersRoutes.delete('/orders/:id', async (c) => {
 
   return c.json({ ok: true, deleted_id: orderId });
 });
+
+ordersRoutes.post('/orders/bulk', async (c) => {
+  let body: { ids?: unknown; action?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const ids = Array.isArray(body.ids)
+    ? [...new Set(body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+    : [];
+
+  if (ids.length === 0 || ids.length > 100) {
+    return c.json({ error: 'بین ۱ تا ۱۰۰ شناسه معتبر انتخاب کنید' }, 400);
+  }
+  if (body.action !== 'delete') {
+    return c.json({ error: 'عملیات نامعتبر است' }, 400);
+  }
+
+  const res = await c.env.DB.batch(
+    ids.map((id) =>
+      c.env.DB.prepare("DELETE FROM orders WHERE id = ? AND status != 'approved'").bind(id)
+    )
+  );
+  const deletedCount = res.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'BULK_DELETE_ORDERS', {
+    requested_count: ids.length,
+    deleted_count: deletedCount,
+  });
+
+  return c.json({
+    ok: true,
+    deleted_count: deletedCount,
+    skipped_count: ids.length - deletedCount,
+  });
+});

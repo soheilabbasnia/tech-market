@@ -233,3 +233,35 @@ inventoryRoutes.put('/inventory/:id', async (c) => {
 
   return c.json({ ok: true, item: updated });
 });
+
+inventoryRoutes.post('/inventory/bulk-delete', async (c) => {
+  let body: { ids?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const ids = Array.isArray(body.ids)
+    ? [...new Set(body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+    : [];
+
+  if (ids.length === 0 || ids.length > 100) {
+    return c.json({ error: 'بین ۱ تا ۱۰۰ شناسه معتبر انتخاب کنید' }, 400);
+  }
+
+  const res = await c.env.DB.batch(
+    ids.map((id) =>
+      c.env.DB.prepare("DELETE FROM inventory WHERE id = ? AND status = 'available'").bind(id)
+    )
+  );
+  const deletedCount = res.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'BULK_DELETE_INVENTORY', {
+    requested_count: ids.length,
+    deleted_count: deletedCount,
+  });
+
+  return c.json({ ok: true, deleted_count: deletedCount });
+});

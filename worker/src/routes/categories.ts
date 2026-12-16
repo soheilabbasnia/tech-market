@@ -142,3 +142,64 @@ categoriesRoutes.delete('/categories/:id', async (c) => {
 
   return c.json({ ok: true, deleted_id: categoryId });
 });
+
+categoriesRoutes.post('/categories/bulk', async (c) => {
+  let body: { ids?: unknown; action?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const ids = Array.isArray(body.ids)
+    ? [...new Set(body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+    : [];
+  const action = body.action;
+
+  if (ids.length === 0 || ids.length > 100) {
+    return c.json({ error: 'بین ۱ تا ۱۰۰ شناسه معتبر انتخاب کنید' }, 400);
+  }
+  if (action !== 'activate' && action !== 'deactivate' && action !== 'delete') {
+    return c.json({ error: 'عملیات نامعتبر است' }, 400);
+  }
+
+  let affected = 0;
+  let skipped = 0;
+
+  if (action === 'activate' || action === 'deactivate') {
+    const val = action === 'activate' ? 1 : 0;
+    const res = await c.env.DB.batch(
+      ids.map((id) =>
+        c.env.DB.prepare('UPDATE categories SET is_active = ? WHERE id = ?').bind(val, id)
+      )
+    );
+    affected = res.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
+  } else {
+    for (const id of ids) {
+      const [stCount, planCount] = await Promise.all([
+        c.env.DB.prepare('SELECT COUNT(*) AS count FROM service_types WHERE category_id = ?')
+          .bind(id)
+          .first<{ count: number }>(),
+        c.env.DB.prepare('SELECT COUNT(*) AS count FROM plans WHERE category_id = ?')
+          .bind(id)
+          .first<{ count: number }>(),
+      ]);
+      if ((stCount?.count ?? 0) > 0 || (planCount?.count ?? 0) > 0) {
+        skipped++;
+        continue;
+      }
+      const delRes = await c.env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
+      if ((delRes.meta.changes ?? 0) > 0) affected++;
+    }
+  }
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'BULK_CATEGORIES_ACTION', {
+    action,
+    requested_count: ids.length,
+    affected_count: affected,
+    skipped_count: skipped,
+  });
+
+  return c.json({ ok: true, affected_count: affected, skipped_count: skipped });
+});
