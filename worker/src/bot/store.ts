@@ -1,5 +1,12 @@
 import { logAudit } from '../lib/audit';
-import { escapeHtml, formatToman, generateOrderCode, toPersianDigits } from '../lib/format';
+import {
+  escapeHtml,
+  formatToman,
+  generateOrderCode,
+  rtl,
+  rtlIsolate,
+  toPersianDigits,
+} from '../lib/format';
 import type {
   InlineKeyboardButton,
   TelegramCallbackQuery,
@@ -132,17 +139,17 @@ export async function sendMainMenu(
 
   const keyboard: InlineKeyboardButton[][] = categories.map((cat) => [
     {
-      text: `${cat.emoji ? `${cat.emoji} ` : ''}${cat.title}`,
+      text: rtl(`${cat.emoji ? `${cat.emoji} ` : ''}${rtlIsolate(cat.title)}`),
       callback_data: `cat:${cat.id}`,
     },
   ]);
 
   keyboard.push([
-    { text: `💰 کیف پول (موجودی: ${formatToman(balance)})`, callback_data: 'wallet' },
+    { text: rtl(`💰 کیف پول (موجودی: ${formatToman(balance)})`), callback_data: 'wallet' },
   ]);
   keyboard.push([
-    { text: '👤 پروفایل', callback_data: 'profile' },
-    { text: '🎧 پشتیبانی', callback_data: 'support' },
+    { text: rtl('👤 پروفایل'), callback_data: 'profile' },
+    { text: rtl('🎧 پشتیبانی'), callback_data: 'support' },
   ]);
 
   const text = [
@@ -184,14 +191,16 @@ export async function sendCategoryServiceTypes(
   const types = results ?? [];
   const keyboard: InlineKeyboardButton[][] = types.map((t) => [
     {
-      text: `${t.emoji ? `${t.emoji} ` : ''}${t.title}`,
+      text: rtl(`${t.emoji ? `${t.emoji} ` : ''}${rtlIsolate(t.title)}`),
       callback_data: `type:${t.id}`,
     },
   ]);
 
-  keyboard.push([{ text: '🔙 بازگشت', callback_data: 'menu' }]);
+  keyboard.push([{ text: rtl('🔙 بازگشت'), callback_data: 'menu' }]);
 
-  const header = `${category.emoji ? `${escapeHtml(category.emoji)} ` : ''}<b>${escapeHtml(category.title)}</b>`;
+  const header = rtl(
+    `${category.emoji ? `${escapeHtml(category.emoji)} ` : ''}<b>${rtlIsolate(escapeHtml(category.title))}</b>`
+  );
   const text =
     types.length > 0
       ? `${header}\n\nلطفاً نوع سرویس مورد نظر را انتخاب کنید:`
@@ -243,17 +252,19 @@ export async function sendServiceTypePlans(
 
   for (const plan of plans) {
     const priceLabel = formatToman(plan.price_toman);
-    let label = `${plan.title} — ${priceLabel}`;
+    let label = `${rtlIsolate(plan.title)} \u200F— ${rtlIsolate(priceLabel)}`;
     if (plan.delivery_type === 'auto_stock') {
       const stock = plan.available_stock ?? 0;
       label += stock > 0 ? ` (موجودی: ${toPersianDigits(stock)})` : ' (ناموجود)';
     }
-    keyboard.push([{ text: label, callback_data: `plan:${plan.id}` }]);
+    keyboard.push([{ text: rtl(label), callback_data: `plan:${plan.id}` }]);
   }
 
-  keyboard.push([{ text: '🔙 بازگشت', callback_data: `cat:${serviceType.category_id}` }]);
+  keyboard.push([{ text: rtl('🔙 بازگشت'), callback_data: `cat:${serviceType.category_id}` }]);
 
-  const header = `${serviceType.emoji ? `${escapeHtml(serviceType.emoji)} ` : ''}<b>${escapeHtml(serviceType.title)}</b>`;
+  const header = rtl(
+    `${serviceType.emoji ? `${escapeHtml(serviceType.emoji)} ` : ''}<b>${rtlIsolate(escapeHtml(serviceType.title))}</b>`
+  );
   const text =
     plans.length > 0
       ? `${header}\n\nلطفاً پلن مورد نظر خود را انتخاب کنید:`
@@ -297,31 +308,31 @@ export async function sendPlanDetails(
   const walletBalance = userRow?.wallet_balance_toman ?? 0;
 
   const lines = [
-    `📦 <b>${escapeHtml(plan.title)}</b>`,
+    rtl(`📦 <b>${rtlIsolate(escapeHtml(plan.title))}</b>`),
     '',
-    ...(plan.description ? [escapeHtml(plan.description), ''] : []),
-    `💰 قیمت: <b>${formatToman(plan.price_toman)}</b>`,
-    `👛 موجودی کیف پول شما: <b>${formatToman(walletBalance)}</b>`,
+    ...(plan.description ? [rtl(escapeHtml(plan.description)), ''] : []),
+    rtl(`💰 قیمت: <b>${formatToman(plan.price_toman)}</b>`),
+    rtl(`👛 موجودی کیف پول شما: <b>${formatToman(walletBalance)}</b>`),
     ...(plan.delivery_type === 'auto_stock'
       ? [
           outOfStock
-            ? '⚠️ وضعیت موجودی: <b>ناموجود</b>'
-            : `📊 موجودی انبار: <b>${toPersianDigits(availableStock ?? 0)} عدد</b>`,
+            ? rtl('⚠️ وضعیت موجودی: <b>ناموجود</b>')
+            : rtl(`📊 موجودی انبار: <b>${toPersianDigits(availableStock ?? 0)} عدد</b>`),
         ]
-      : ['🚚 نحوه تحویل: <b>تحویل توسط پشتیبانی پس از تایید</b>']),
+      : [rtl('🚚 نحوه تحویل: <b>تحویل توسط پشتیبانی پس از تایید</b>')]),
   ];
 
   const keyboard: InlineKeyboardButton[][] = [];
   if (!outOfStock) {
-    keyboard.push([{ text: '💳 پرداخت کارت به کارت', callback_data: `order_card:${plan.id}` }]);
+    keyboard.push([{ text: rtl('💳 پرداخت کارت به کارت'), callback_data: `order_card:${plan.id}` }]);
     if (walletBalance >= plan.price_toman) {
-      keyboard.push([{ text: '💰 پرداخت آنی از کیف پول', callback_data: `order_wallet:${plan.id}` }]);
+      keyboard.push([{ text: rtl('💰 پرداخت آنی از کیف پول'), callback_data: `order_wallet:${plan.id}` }]);
     }
   }
   const backCallback = plan.service_type_id
     ? `type:${plan.service_type_id}`
     : `cat:${plan.category_id}`;
-  keyboard.push([{ text: '🔙 بازگشت', callback_data: backCallback }]);
+  keyboard.push([{ text: rtl('🔙 بازگشت'), callback_data: backCallback }]);
 
   await safeSendOrEdit(telegram, chatId, lines.join('\n'), editMessageId, keyboard);
 }
@@ -566,15 +577,15 @@ export async function sendWalletMenu(
 
   const keyboard: InlineKeyboardButton[][] = [
     [
-      { text: '۱۰۰,۰۰۰ تومان', callback_data: 'topup_amt:100000' },
-      { text: '۲۵۰,۰۰۰ تومان', callback_data: 'topup_amt:250000' },
+      { text: rtl('۱۰۰,۰۰۰ تومان'), callback_data: 'topup_amt:100000' },
+      { text: rtl('۲۵۰,۰۰۰ تومان'), callback_data: 'topup_amt:250000' },
     ],
     [
-      { text: '۵۰۰,۰۰۰ تومان', callback_data: 'topup_amt:500000' },
-      { text: '۱,۰۰۰,۰۰۰ تومان', callback_data: 'topup_amt:1000000' },
+      { text: rtl('۵۰۰,۰۰۰ تومان'), callback_data: 'topup_amt:500000' },
+      { text: rtl('۱,۰۰۰,۰۰۰ تومان'), callback_data: 'topup_amt:1000000' },
     ],
-    [{ text: '✏️ مبلغ دلخواه', callback_data: 'topup_custom' }],
-    [{ text: '🔙 بازگشت به منوی اصلی', callback_data: 'menu' }],
+    [{ text: rtl('✏️ مبلغ دلخواه'), callback_data: 'topup_custom' }],
+    [{ text: rtl('🔙 بازگشت به منوی اصلی'), callback_data: 'menu' }],
   ];
 
   await safeSendOrEdit(telegram, chatId, text, editMessageId, keyboard);
@@ -882,13 +893,13 @@ export async function sendProfile(
       );
       if (o.status === 'approved') {
         keyboard.push([
-          { text: `🔑 مشاهده تحویل ${o.order_code}`, callback_data: `view_order:${o.id}` },
+          { text: rtl(`🔑 مشاهده تحویل ${o.order_code}`), callback_data: `view_order:${o.id}` },
         ]);
       }
     }
   }
 
-  keyboard.push([{ text: '🔙 بازگشت به منوی اصلی', callback_data: 'menu' }]);
+  keyboard.push([{ text: rtl('🔙 بازگشت به منوی اصلی'), callback_data: 'menu' }]);
 
   await safeSendOrEdit(telegram, chatId, lines.join('\n'), editMessageId, keyboard);
 }
@@ -964,7 +975,7 @@ export async function sendSupport(
   ];
 
   const keyboard: InlineKeyboardButton[][] = [
-    [{ text: '🔙 بازگشت به منوی اصلی', callback_data: 'menu' }],
+    [{ text: rtl('🔙 بازگشت به منوی اصلی'), callback_data: 'menu' }],
   ];
 
   await safeSendOrEdit(telegram, chatId, lines.join('\n'), editMessageId, keyboard);

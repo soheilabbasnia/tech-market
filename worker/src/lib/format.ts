@@ -4,6 +4,20 @@ export function toPersianDigits(input: string | number): string {
   return String(input).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)] ?? d);
 }
 
+/**
+ * Forces RTL base direction in Telegram messages & inline buttons using RLM (\u200F).
+ */
+export function rtl(text: string): string {
+  return `\u200F${text}`;
+}
+
+/**
+ * Isolates a mixed Persian/English segment in RTL context using RLI (\u2067) ... PDI (\u2069).
+ */
+export function rtlIsolate(text: string): string {
+  return `\u2067${text}\u2069`;
+}
+
 export function formatToman(amount: number): string {
   const formatted = Math.max(0, Math.trunc(amount)).toLocaleString('en-US');
   return `${toPersianDigits(formatted)} تومان`;
