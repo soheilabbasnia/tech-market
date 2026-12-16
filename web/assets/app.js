@@ -8,7 +8,15 @@ import {
   setApiBase,
   setSession,
 } from './api.js';
-import { formatPersianDate, formatPersianNumber, formatToman, toPersianDigits } from './persian.js';
+import {
+  attachThousandSeparator,
+  formatCommaNumber,
+  formatPersianDate,
+  formatPersianNumber,
+  formatToman,
+  parseFormattedNumber,
+  toPersianDigits,
+} from './persian.js';
 
 const SECTION_TITLES = {
   orders: 'سفارش‌ها',
@@ -290,7 +298,7 @@ function startEditPlan(plan) {
     document.getElementById('plan-service-type-id').value = String(plan.service_type_id);
   }
   document.getElementById('plan-title').value = plan.title || '';
-  document.getElementById('plan-price').value = String(plan.price_toman ?? 0);
+  document.getElementById('plan-price').value = formatCommaNumber(plan.price_toman ?? 0);
   document.getElementById('plan-delivery').value = plan.delivery_type || 'auto_stock';
   document.getElementById('plan-gift-id').value = plan.gift_plan_id ? String(plan.gift_plan_id) : '';
   document.getElementById('plan-stock-limit').value = String(plan.stock_limit ?? -1);
@@ -729,7 +737,7 @@ document.getElementById('plan-form')?.addEventListener('submit', async (e) => {
       service_type_id: Number(document.getElementById('plan-service-type-id').value),
       title: document.getElementById('plan-title').value,
       description: document.getElementById('plan-desc').value,
-      price_toman: Number(document.getElementById('plan-price').value),
+      price_toman: parseFormattedNumber(document.getElementById('plan-price').value),
       delivery_type: document.getElementById('plan-delivery').value,
       gift_plan_id: giftVal ? Number(giftVal) : null,
       stock_limit: Number(document.getElementById('plan-stock-limit').value || -1),
@@ -911,6 +919,9 @@ setupToLoginBtn?.addEventListener('click', () => {
   setupScreen?.classList.add('hidden');
   loginScreen?.classList.remove('hidden');
 });
+
+// Attach live thousand separator (,) on numeric price input
+attachThousandSeparator(document.getElementById('plan-price'));
 
 // Boot
 if (apiBaseInput) apiBaseInput.value = getApiBase();
