@@ -17,10 +17,10 @@ const app = new Hono<AppContext>();
 
 // Security headers
 app.use('*', async (c, next) => {
-  await next();
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('X-Frame-Options', 'DENY');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  await next();
 });
 
 // CORS & no-store cache control for API routes
@@ -43,8 +43,10 @@ app.use('/api/*', async (c, next) => {
     maxAge: 86400,
   });
 
-  await corsMiddleware(c, next);
-  c.header('Cache-Control', 'no-store');
+  if (c.req.method !== 'OPTIONS') {
+    c.header('Cache-Control', 'no-store');
+  }
+  return corsMiddleware(c, next);
 });
 
 // Health check
