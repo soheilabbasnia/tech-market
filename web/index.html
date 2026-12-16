@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تک‌مارکت | پنل مدیریت</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body>
+  <!-- First-Time Setup Wizard -->
+  <section id="setup-screen" class="login-shell hidden">
+    <div class="login-card" style="max-width:460px;">
+      <div class="login-header">
+        <div>
+          <div class="brand-title">تک‌مارکت</div>
+          <span class="badge-version mono">v0.5.0-beta</span>
+        </div>
+        <span class="badge badge-info">راه‌اندازی اولیه</span>
+      </div>
+
+      <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:0;">
+        هنوز هیچ ادمینی در دیتابیس ثبت نشده است. با کلیک روی دکمه زیر، دو حساب ادمین اولیه (<span class="mono">Admin1</span> و <span class="mono">Admin2</span>) با رمزهای عبور تصادفی امن ساخته می‌شوند.
+      </p>
+
+      <div class="field" style="margin-bottom:0.85rem;">
+        <label for="setup-api-base">آدرس Worker API</label>
+        <div style="display:flex;gap:0.5rem;">
+          <input id="setup-api-base" class="input mono" type="url" placeholder="https://techmarket-worker.workers.dev" />
+          <button id="setup-recheck-btn" type="button" class="btn btn-sm">بررسی</button>
+        </div>
+      </div>
+
+      <button id="setup-init-btn" type="button" class="btn btn-primary" style="width:100%;">
+        راه‌اندازی اولیه و ساخت حساب ادمین‌ها
+      </button>
+
+      <div id="setup-result" class="hidden" style="margin-top:1rem;display:flex;flex-direction:column;gap:0.65rem;">
+        <div class="badge badge-warning" style="white-space:normal;line-height:1.6;">
+          این رمزهای عبور فقط همین یک بار نمایش داده می‌شوند. لطفاً آن‌ها را کپی کرده و پس از ورود در بخش تنظیمات تغییر دهید.
+        </div>
+        <div id="setup-creds-list" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+        <button id="setup-to-login-btn" type="button" class="btn btn-primary" style="width:100%;">
+          ادامه به صفحه ورود
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Login Screen -->
+  <section id="login-screen" class="login-shell">
+    <div class="login-card">
+      <div class="login-header">
+        <div>
+          <div class="brand-title">تک‌مارکت</div>
+          <span class="badge-version mono">v0.5.0-beta</span>
+        </div>
+        <span style="font-size:0.8rem;color:var(--text-secondary);">ورود ادمین</span>
+      </div>
+
+      <form id="login-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <div class="field">
+          <label for="login-api-base">آدرس Worker API</label>
+          <input id="login-api-base" class="input mono" type="url" placeholder="https://techmarket-worker.workers.dev" />
+        </div>
+        <div class="field">
+          <label for="login-username">نام کاربری</label>
+          <input id="login-username" class="input" type="text" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="login-password">رمز عبور</label>
+          <input id="login-password" class="input" type="password" required autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary" type="submit">ورود به داشبورد</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Admin App Shell -->
+  <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="admin-sidebar" class="sidebar" aria-label="منوی مدیریت">
+      <div>
+        <div class="brand">
+          <div>
+            <div class="brand-title">تک‌مارکت</div>
+            <span class="badge-version mono">v0.4.0-alpha</span>
+          </div>
+          <button id="close-drawer-btn" class="close-drawer-btn" type="button" aria-label="بستن منو">✕</button>
+        </div>
+
+        <nav>
+          <ul class="nav-list">
+            <li><button type="button" class="nav-btn is-active" data-section="orders">سفارش‌ها</button></li>
+            <li><button type="button" class="nav-btn" data-section="catalog">سرویس‌ها و پلن‌ها</button></li>
+            <li><button type="button" class="nav-btn" data-section="inventory">انبار کانفیگ و گیفت</button></li>
+            <li><button type="button" class="nav-btn" data-section="settings">تنظیمات بات و کارت</button></li>
+            <li><button type="button" class="nav-btn" data-section="audit">گزارش عملیات</button></li>
+          </ul>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div id="admin-username" class="admin-user-label">ادمین</div>
+        <button id="logout-btn" type="button" class="btn btn-danger btn-sm">خروج از حساب</button>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-right">
+          <button
+            id="hamburger-btn"
+            class="hamburger-btn"
+            type="button"
+            aria-label="باز کردن منو"
+            aria-controls="admin-sidebar"
+            aria-expanded="false"
+          >
+            ☰
+          </button>
+          <h1 id="page-title" class="page-title">سفارش‌ها</h1>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. Orders -->
+        <section id="section-orders" class="section-view">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">لیست سفارش‌ها</h2>
+              <div style="display:flex;gap:0.5rem;align-items:center;">
+                <select id="orders-status-filter" class="select" style="width:auto;">
+                  <option value="">همه وضعیت‌ها</option>
+                  <option value="pending_approval">در انتظار تایید</option>
+                  <option value="pending_receipt">در انتظار رسید</option>
+                  <option value="approved">تاییدشده</option>
+                  <option value="rejected">ردشده</option>
+                </select>
+                <button id="orders-refresh-btn" type="button" class="btn btn-sm">بروزرسانی</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>کد سفارش</th>
+                    <th>کاربر</th>
+                    <th>پلن</th>
+                    <th>مبلغ</th>
+                    <th>وضعیت</th>
+                    <th>تاریخ</th>
+                    <th>رسید</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Catalog -->
+        <section id="section-catalog" class="section-view hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 id="cat-form-title" class="card-title">افزودن دسته‌بندی</h2>
+              </div>
+              <form id="category-form" class="form-grid">
+                <div class="field">
+                  <label for="cat-title">عنوان</label>
+                  <input id="cat-title" class="input" required />
+                </div>
+                <div class="field">
+                  <label for="cat-emoji">ایموجی</label>
+                  <input id="cat-emoji" class="input" placeholder="🤖" />
+                </div>
+                <div class="field">
+                  <label for="cat-sort">ترتیب نمایش</label>
+                  <input id="cat-sort" class="input" type="number" value="0" />
+                </div>
+                <div class="field">
+                  <label for="cat-is-active">وضعیت</label>
+                  <select id="cat-is-active" class="select">
+                    <option value="1">فعال</option>
+                    <option value="0">غیرفعال</option>
+                  </select>
+                </div>
+                <div class="field full" style="display:flex;flex-direction:row;gap:0.5rem;flex-wrap:wrap;">
+                  <button id="cat-submit-btn" type="submit" class="btn btn-primary">ثبت دسته‌بندی</button>
+                  <button id="cat-cancel-btn" type="button" class="btn hidden">انصراف از ویرایش</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 id="plan-form-title" class="card-title">افزودن پلن</h2>
+              </div>
+              <form id="plan-form" class="form-grid">
+                <div class="field">
+                  <label for="plan-category-id">دسته‌بندی</label>
+                  <select id="plan-category-id" class="select" required></select>
+                </div>
+                <div class="field">
+                  <label for="plan-title">عنوان پلن</label>
+                  <input id="plan-title" class="input" required />
+                </div>
+                <div class="field">
+                  <label for="plan-price">قیمت (تومان)</label>
+                  <input id="plan-price" class="input" type="number" min="0" required />
+                </div>
+                <div class="field">
+                  <label for="plan-delivery">نوع تحویل</label>
+                  <select id="plan-delivery" class="select">
+                    <option value="auto_stock">تحویل آنی (انبار)</option>
+                    <option value="manual">تحویل دستی</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="plan-gift-id">پلن هدیه (اختیاری)</label>
+                  <select id="plan-gift-id" class="select"></select>
+                </div>
+                <div class="field">
+                  <label for="plan-stock-limit">سقف موجودی (-1 نامحدود)</label>
+                  <input id="plan-stock-limit" class="input" type="number" min="-1" value="-1" />
+                </div>
+                <div class="field">
+                  <label for="plan-sort">ترتیب نمایش</label>
+                  <input id="plan-sort" class="input" type="number" value="0" />
+                </div>
+                <div class="field">
+                  <label for="plan-is-active">وضعیت</label>
+                  <select id="plan-is-active" class="select">
+                    <option value="1">فعال</option>
+                    <option value="0">غیرفعال</option>
+                  </select>
+                </div>
+                <div class="field full">
+                  <label for="plan-desc">توضیحات</label>
+                  <input id="plan-desc" class="input" />
+                </div>
+                <div class="field full" style="display:flex;flex-direction:row;gap:0.5rem;flex-wrap:wrap;">
+                  <button id="plan-submit-btn" type="submit" class="btn btn-primary">ثبت پلن</button>
+                  <button id="plan-cancel-btn" type="button" class="btn hidden">انصراف از ویرایش</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header"><h2 class="card-title">دسته‌بندی‌ها</h2></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>عنوان</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <tbody id="categories-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header"><h2 class="card-title">پلن‌ها</h2></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>عنوان</th><th>دسته</th><th>قیمت</th><th>تحویل</th><th>موجودی</th><th>هدیه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <tbody id="plans-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Inventory -->
+        <section id="section-inventory" class="section-view hidden">
+          <div class="kpi-grid">
+            <div class="card"><div class="kpi-label">موجود</div><div id="inv-available" class="kpi-value">۰</div></div>
+            <div class="card"><div class="kpi-label">فروخته‌شده</div><div id="inv-sold" class="kpi-value">۰</div></div>
+            <div class="card"><div class="kpi-label">کل</div><div id="inv-total" class="kpi-value">۰</div></div>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header"><h2 class="card-title">شارژ انبوه انبار</h2></div>
+            <form id="inventory-bulk-form" class="form-grid">
+              <div class="field full">
+                <label for="inventory-plan-select">انتخاب پلن تحویل آنی</label>
+                <select id="inventory-plan-select" class="select"></select>
+              </div>
+              <div class="field full">
+                <label for="inventory-bulk-text">آیتم‌ها (هر خط یک اکانت / کانفیگ)</label>
+                <textarea id="inventory-bulk-text" class="textarea mono" placeholder="user1:pass1&#10;vless://..." required></textarea>
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary">افزودن به انبار</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header"><h2 class="card-title">آیتم‌های انبار</h2></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>محتوا</th><th>وضعیت</th><th>ثبت‌کننده</th><th>تاریخ</th><th>عملیات</th></tr></thead>
+                <tbody id="inventory-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Bot Settings -->
+        <section id="section-settings" class="section-view hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">تنظیمات ربات و کارت بانکی</h2>
+              <span id="webhook-status-badge" class="badge badge-info">—</span>
+            </div>
+            <form id="settings-form" class="form-grid">
+              <div class="field full">
+                <label for="set-bot-token">توکن جدید ربات (در صورت عدم تغییر خالی بگذارید)</label>
+                <input id="set-bot-token" class="input mono" type="password" placeholder="123456:ABC..." />
+                <small id="set-bot-token-hint" style="color:var(--text-muted);"></small>
+              </div>
+              <div class="field">
+                <label for="set-admin-group">شناسه گروه ادمین</label>
+                <input id="set-admin-group" class="input mono" />
+              </div>
+              <div class="field">
+                <label for="set-admin-1">شناسه تلگرام ادمین ۱</label>
+                <input id="set-admin-1" class="input mono" />
+              </div>
+              <div class="field">
+                <label for="set-admin-2">شناسه تلگرام ادمین ۲</label>
+                <input id="set-admin-2" class="input mono" />
+              </div>
+              <div class="field">
+                <label for="set-card-number">شماره کارت</label>
+                <input id="set-card-number" class="input mono" />
+              </div>
+              <div class="field full">
+                <label for="set-card-owner">نام صاحب کارت</label>
+                <input id="set-card-owner" class="input" />
+              </div>
+              <div class="field full" style="display:flex;flex-direction:row;gap:0.75rem;flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">ذخیره تنظیمات</button>
+                <button id="connect-webhook-btn" type="button" class="btn">اتصال وب‌هوک تلگرام</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header">
+              <h2 class="card-title">تغییر نام کاربری و رمز عبور</h2>
+            </div>
+            <form id="account-form" class="form-grid">
+              <div class="field full">
+                <label for="acc-current-password">رمز عبور فعلی</label>
+                <input id="acc-current-password" class="input" type="password" required autocomplete="current-password" />
+              </div>
+              <div class="field">
+                <label for="acc-username">نام کاربری جدید (اختیاری)</label>
+                <input id="acc-username" class="input" type="text" minlength="3" maxlength="32" placeholder="حداقل ۳ کاراکتر" />
+              </div>
+              <div class="field">
+                <label for="acc-new-password">رمز عبور جدید (اختیاری)</label>
+                <input id="acc-new-password" class="input" type="password" minlength="8" placeholder="حداقل ۸ کاراکتر" autocomplete="new-password" />
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary">بروزرسانی حساب کاربری</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 5. Audit Logs -->
+        <section id="section-audit" class="section-view hidden">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">گزارش عملیات سیستم</h2></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>#</th><th>عامل</th><th>عملیات</th><th>جزئیات</th><th>زمان</th></tr></thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="پیش‌نمایش رسید">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 class="card-title">تصویر رسید پرداخت</h3>
+        <button id="close-modal-btn" type="button" class="btn btn-sm">بستن</button>
+      </div>
+      <div id="receipt-modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>

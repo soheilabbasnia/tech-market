@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Cloudflare Wrangler & Secrets (NEVER commit real IDs or secrets)
+wrangler.toml
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+.output/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+*-bundle.md
+.vscode/
+.idea/

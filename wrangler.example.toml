@@ -1,0 +1,25 @@
+# Copy this file to `wrangler.toml` (which is gitignored) and replace placeholder values.
+# NEVER commit `wrangler.toml` with real database_id or secrets to a public repository.
+
+name = "techmarket-worker"
+main = "worker/src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+ENVIRONMENT = "production"
+# Optional: comma-separated allowed CORS origins for your Cloudflare Pages dashboard
+# ALLOWED_ORIGINS = "https://your-dashboard.pages.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "techmarket-db"
+database_id = "YOUR_D1_DATABASE_ID_HERE"
+migrations_dir = "migrations"
+
+# Required secrets (configure via `npx wrangler secret put <NAME>`):
+# - JWT_SECRET           : Random 64+ char hex/base64 string for signing admin JWTs
+# - INIT_ADMIN_1_USER    : Bootstrap admin 1 username
+# - INIT_ADMIN_1_HASH    : Bootstrap admin 1 password hash (pbkdf2_sha256$... or sha256$...)
+# - INIT_ADMIN_2_USER    : Bootstrap admin 2 username
+# - INIT_ADMIN_2_HASH    : Bootstrap admin 2 password hash
+# - SETUP_SECRET         : Optional one-time header token (X-Setup-Secret) for /api/setup/bootstrap

@@ -1,0 +1,260 @@
+import { Hono } from 'hono';
+import { logAudit } from '../lib/audit';
+import type { AppContext, PlanRow } from '../types';
+
+export const plansRoutes = new Hono<AppContext>();
+
+interface PlanAdminView extends PlanRow {
+  category_title: string;
+  available_stock: number;
+}
+
+plansRoutes.get('/plans', async (c) => {
+  const categoryIdParam = c.req.query('category_id');
+  const bindings: number[] = [];
+  let whereClause = '';
+
+  if (categoryIdParam !== undefined && categoryIdParam !== '') {
+    const categoryId = Number(categoryIdParam);
+    if (!Number.isInteger(categoryId) || categoryId <= 0) {
+      return c.json({ error: 'Invalid category_id filter' }, 400);
+    }
+    whereClause = 'WHERE p.category_id = ?';
+    bindings.push(categoryId);
+  }
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT p.id, p.category_id, p.title, p.description, p.price_toman, p.delivery_type,
+            p.gift_plan_id, p.stock_limit, p.is_active, p.sort_order,
+            c.title AS category_title,
+            (SELECT COUNT(*) FROM inventory i WHERE i.plan_id = p.id AND i.status = 'available') AS available_stock
+     FROM plans p
+     JOIN categories c ON c.id = p.category_id
+     ${whereClause}
+     ORDER BY p.sort_order ASC, p.id ASC`
+  )
+    .bind(...bindings)
+    .all<PlanAdminView>();
+
+  return c.json({ plans: results ?? [] });
+});
+
+plansRoutes.post('/plans', async (c) => {
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  const categoryId = Number(body.category_id);
+  if (!Number.isInteger(categoryId) || categoryId <= 0) {
+    return c.json({ error: 'Valid category_id is required' }, 400);
+  }
+
+  const category = await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?')
+    .bind(categoryId)
+    .first<{ id: number }>();
+  if (!category) {
+    return c.json({ error: 'Category not found' }, 404);
+  }
+
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!title) {
+    return c.json({ error: 'Plan title is required' }, 400);
+  }
+
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const priceToman = Number(body.price_toman);
+  if (!Number.isInteger(priceToman) || priceToman < 0) {
+    return c.json({ error: 'price_toman must be a non-negative integer' }, 400);
+  }
+
+  const deliveryType = body.delivery_type;
+  if (deliveryType !== 'manual' && deliveryType !== 'auto_stock') {
+    return c.json({ error: "delivery_type must be 'manual' or 'auto_stock'" }, 400);
+  }
+
+  let giftPlanId: number | null = null;
+  if (body.gift_plan_id !== undefined && body.gift_plan_id !== null && body.gift_plan_id !== '') {
+    const parsedGift = Number(body.gift_plan_id);
+    if (!Number.isInteger(parsedGift) || parsedGift <= 0) {
+      return c.json({ error: 'Invalid gift_plan_id' }, 400);
+    }
+    const giftPlan = await c.env.DB.prepare('SELECT id FROM plans WHERE id = ?')
+      .bind(parsedGift)
+      .first<{ id: number }>();
+    if (!giftPlan) {
+      return c.json({ error: 'Referenced gift_plan_id not found' }, 404);
+    }
+    giftPlanId = parsedGift;
+  }
+
+  const stockLimit =
+    body.stock_limit !== undefined && Number.isInteger(Number(body.stock_limit))
+      ? Number(body.stock_limit)
+      : -1;
+  const isActive = body.is_active === 0 || body.is_active === false ? 0 : 1;
+  const sortOrder =
+    body.sort_order !== undefined && Number.isInteger(Number(body.sort_order))
+      ? Number(body.sort_order)
+      : 0;
+
+  const created = await c.env.DB.prepare(
+    `INSERT INTO plans (
+       category_id, title, description, price_toman, delivery_type,
+       gift_plan_id, stock_limit, is_active, sort_order
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, category_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order`
+  )
+    .bind(
+      categoryId,
+      title,
+      description,
+      priceToman,
+      deliveryType,
+      giftPlanId,
+      stockLimit,
+      isActive,
+      sortOrder
+    )
+    .first<PlanRow>();
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'CREATE_PLAN', {
+    plan_id: created?.id ?? null,
+    title,
+    delivery_type: deliveryType,
+    price_toman: priceToman,
+  });
+
+  return c.json({ ok: true, plan: created }, 201);
+});
+
+plansRoutes.put('/plans/:id', async (c) => {
+  const planId = Number(c.req.param('id'));
+  if (!Number.isInteger(planId) || planId <= 0) {
+    return c.json({ error: 'Invalid plan id' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare(
+    'SELECT id, category_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order FROM plans WHERE id = ?'
+  )
+    .bind(planId)
+    .first<PlanRow>();
+
+  if (!existing) {
+    return c.json({ error: 'Plan not found' }, 404);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON payload' }, 400);
+  }
+
+  let nextCategoryId = existing.category_id;
+  if ('category_id' in body) {
+    const parsedCat = Number(body.category_id);
+    if (!Number.isInteger(parsedCat) || parsedCat <= 0) {
+      return c.json({ error: 'Invalid category_id' }, 400);
+    }
+    const cat = await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?')
+      .bind(parsedCat)
+      .first<{ id: number }>();
+    if (!cat) {
+      return c.json({ error: 'Category not found' }, 404);
+    }
+    nextCategoryId = parsedCat;
+  }
+
+  const nextTitle = typeof body.title === 'string' ? body.title.trim() : existing.title;
+  if (!nextTitle) {
+    return c.json({ error: 'Plan title cannot be empty' }, 400);
+  }
+
+  const nextDescription =
+    typeof body.description === 'string' ? body.description.trim() : (existing.description ?? '');
+
+  let nextPrice = existing.price_toman;
+  if ('price_toman' in body) {
+    const parsedPrice = Number(body.price_toman);
+    if (!Number.isInteger(parsedPrice) || parsedPrice < 0) {
+      return c.json({ error: 'price_toman must be a non-negative integer' }, 400);
+    }
+    nextPrice = parsedPrice;
+  }
+
+  let nextDeliveryType = existing.delivery_type;
+  if ('delivery_type' in body) {
+    if (body.delivery_type !== 'manual' && body.delivery_type !== 'auto_stock') {
+      return c.json({ error: "delivery_type must be 'manual' or 'auto_stock'" }, 400);
+    }
+    nextDeliveryType = body.delivery_type;
+  }
+
+  let nextGiftPlanId = existing.gift_plan_id;
+  if ('gift_plan_id' in body) {
+    if (body.gift_plan_id === null || body.gift_plan_id === '') {
+      nextGiftPlanId = null;
+    } else {
+      const parsedGift = Number(body.gift_plan_id);
+      if (!Number.isInteger(parsedGift) || parsedGift <= 0 || parsedGift === planId) {
+        return c.json({ error: 'Invalid gift_plan_id' }, 400);
+      }
+      const giftPlan = await c.env.DB.prepare('SELECT id FROM plans WHERE id = ?')
+        .bind(parsedGift)
+        .first<{ id: number }>();
+      if (!giftPlan) {
+        return c.json({ error: 'Referenced gift_plan_id not found' }, 404);
+      }
+      nextGiftPlanId = parsedGift;
+    }
+  }
+
+  const nextStockLimit =
+    'stock_limit' in body && Number.isInteger(Number(body.stock_limit))
+      ? Number(body.stock_limit)
+      : existing.stock_limit;
+  const nextIsActive =
+    'is_active' in body
+      ? body.is_active === 0 || body.is_active === false
+        ? 0
+        : 1
+      : existing.is_active;
+  const nextSortOrder =
+    'sort_order' in body && Number.isInteger(Number(body.sort_order))
+      ? Number(body.sort_order)
+      : existing.sort_order;
+
+  const updated = await c.env.DB.prepare(
+    `UPDATE plans
+     SET category_id = ?, title = ?, description = ?, price_toman = ?,
+         delivery_type = ?, gift_plan_id = ?, stock_limit = ?, is_active = ?, sort_order = ?
+     WHERE id = ?
+     RETURNING id, category_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order`
+  )
+    .bind(
+      nextCategoryId,
+      nextTitle,
+      nextDescription,
+      nextPrice,
+      nextDeliveryType,
+      nextGiftPlanId,
+      nextStockLimit,
+      nextIsActive,
+      nextSortOrder,
+      planId
+    )
+    .first<PlanRow>();
+
+  const admin = c.get('admin');
+  await logAudit(c.env.DB, admin.username, 'UPDATE_PLAN', {
+    plan_id: planId,
+    title: nextTitle,
+    is_active: nextIsActive,
+  });
+
+  return c.json({ ok: true, plan: updated });
+});
