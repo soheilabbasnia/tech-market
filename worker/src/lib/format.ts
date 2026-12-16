@@ -12,10 +12,10 @@ export function rtl(text: string): string {
 }
 
 /**
- * Isolates a mixed Persian/English segment in RTL context using RLE (\u202B) ... PDF (\u202C).
+ * Isolates a mixed Persian/English segment in RTL context using RLI (\u2067) ... PDI (\u2069).
  */
 export function rtlIsolate(text: string): string {
-  return `\u202B${text}\u202C`;
+  return `\u2067${text}\u2069`;
 }
 
 export function formatToman(amount: number): string {
