@@ -22,7 +22,7 @@ async function ensureBotSettingsRow(db: D1Database): Promise<BotSettingsRow> {
   await db.prepare('INSERT OR IGNORE INTO bot_settings (id) VALUES (1)').run();
   const row = await db
     .prepare(
-      'SELECT id, bot_token, webhook_secret, admin_group_id, admin_1_id, admin_2_id, card_number, card_owner, updated_at FROM bot_settings WHERE id = 1'
+      'SELECT id, bot_token, webhook_secret, admin_group_id, admin_1_id, admin_2_id, card_number, card_owner, support_text, support_username, updated_at FROM bot_settings WHERE id = 1'
     )
     .first<BotSettingsRow>();
 
@@ -42,6 +42,8 @@ function serializeSettings(row: BotSettingsRow) {
     admin_2_id: row.admin_2_id,
     card_number: row.card_number,
     card_owner: row.card_owner,
+    support_text: row.support_text,
+    support_username: row.support_username,
     updated_at: row.updated_at,
   };
 }
@@ -74,7 +76,14 @@ botSettingsRoutes.put('/bot-settings', async (c) => {
   }
 
   const normalizeOptionalField = (
-    key: 'admin_group_id' | 'admin_1_id' | 'admin_2_id' | 'card_number' | 'card_owner',
+    key:
+      | 'admin_group_id'
+      | 'admin_1_id'
+      | 'admin_2_id'
+      | 'card_number'
+      | 'card_owner'
+      | 'support_text'
+      | 'support_username',
     currentValue: string | null
   ): string | null => {
     if (!(key in body)) {
@@ -99,6 +108,8 @@ botSettingsRoutes.put('/bot-settings', async (c) => {
   const nextAdmin2Id = normalizeOptionalField('admin_2_id', current.admin_2_id);
   const nextCardNumber = normalizeOptionalField('card_number', current.card_number);
   const nextCardOwner = normalizeOptionalField('card_owner', current.card_owner);
+  const nextSupportText = normalizeOptionalField('support_text', current.support_text);
+  const nextSupportUsername = normalizeOptionalField('support_username', current.support_username);
 
   await c.env.DB.prepare(
     `UPDATE bot_settings
@@ -108,6 +119,8 @@ botSettingsRoutes.put('/bot-settings', async (c) => {
          admin_2_id = ?,
          card_number = ?,
          card_owner = ?,
+         support_text = ?,
+         support_username = ?,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE id = 1`
   )
@@ -117,7 +130,9 @@ botSettingsRoutes.put('/bot-settings', async (c) => {
       nextAdmin1Id,
       nextAdmin2Id,
       nextCardNumber,
-      nextCardOwner
+      nextCardOwner,
+      nextSupportText,
+      nextSupportUsername
     )
     .run();
 

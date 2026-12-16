@@ -13,7 +13,7 @@
       <div class="login-header">
         <div>
           <div class="brand-title">تک‌مارکت</div>
-          <span class="badge-version mono">v0.5.0-beta</span>
+          <span class="badge-version mono">v0.6.0-beta</span>
         </div>
         <span class="badge badge-info">راه‌اندازی اولیه</span>
       </div>
@@ -52,7 +52,7 @@
       <div class="login-header">
         <div>
           <div class="brand-title">تک‌مارکت</div>
-          <span class="badge-version mono">v0.5.0-beta</span>
+          <span class="badge-version mono">v0.6.0-beta</span>
         </div>
         <span style="font-size:0.8rem;color:var(--text-secondary);">ورود ادمین</span>
       </div>
@@ -84,7 +84,7 @@
       <div class="login-header">
         <div>
           <div class="brand-title">تک‌مارکت</div>
-          <span class="badge-version mono">v0.5.0-beta</span>
+          <span class="badge-version mono">v0.6.0-beta</span>
         </div>
         <span class="badge badge-warning">تکمیل حساب (ورود اول)</span>
       </div>
@@ -164,6 +164,21 @@
       <main class="content">
         <!-- 1. Orders -->
         <section id="section-orders" class="section-view">
+          <div class="kpi-grid" style="margin-bottom:1rem;">
+            <div class="card">
+              <div class="kpi-label">کل کاربران ربات</div>
+              <div id="orders-kpi-users" class="kpi-value">۰</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">سفارش‌های تاییدشده</div>
+              <div id="orders-kpi-approved" class="kpi-value">۰</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">مجموع فروش تاییدشده</div>
+              <div id="orders-kpi-sales" class="kpi-value">۰ تومان</div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">لیست سفارش‌ها</h2>
@@ -202,7 +217,7 @@
           <div class="grid-2">
             <div class="card">
               <div class="card-header">
-                <h2 id="cat-form-title" class="card-title">افزودن دسته‌بندی</h2>
+                <h2 id="cat-form-title" class="card-title">افزودن دسته‌بندی (سطح ۱)</h2>
               </div>
               <form id="category-form" class="form-grid">
                 <div class="field">
@@ -233,61 +248,96 @@
 
             <div class="card">
               <div class="card-header">
-                <h2 id="plan-form-title" class="card-title">افزودن پلن</h2>
+                <h2 id="st-form-title" class="card-title">افزودن نوع سرویس (سطح ۲)</h2>
               </div>
-              <form id="plan-form" class="form-grid">
+              <form id="service-type-form" class="form-grid">
                 <div class="field">
-                  <label for="plan-category-id">دسته‌بندی</label>
-                  <select id="plan-category-id" class="select" required></select>
+                  <label for="st-category-id">دسته‌بندی والد</label>
+                  <select id="st-category-id" class="select" required></select>
                 </div>
                 <div class="field">
-                  <label for="plan-title">عنوان پلن</label>
-                  <input id="plan-title" class="input" required />
+                  <label for="st-title">عنوان سرویس</label>
+                  <input id="st-title" class="input" placeholder="مثلاً ChatGPT Plus" required />
                 </div>
                 <div class="field">
-                  <label for="plan-price">قیمت (تومان)</label>
-                  <input id="plan-price" class="input" type="number" min="0" required />
+                  <label for="st-emoji">ایموجی</label>
+                  <input id="st-emoji" class="input" placeholder="🔹" />
                 </div>
                 <div class="field">
-                  <label for="plan-delivery">نوع تحویل</label>
-                  <select id="plan-delivery" class="select">
-                    <option value="auto_stock">تحویل آنی (انبار)</option>
-                    <option value="manual">تحویل دستی</option>
-                  </select>
+                  <label for="st-sort">ترتیب نمایش</label>
+                  <input id="st-sort" class="input" type="number" value="0" />
                 </div>
                 <div class="field">
-                  <label for="plan-gift-id">پلن هدیه (اختیاری)</label>
-                  <select id="plan-gift-id" class="select"></select>
-                </div>
-                <div class="field">
-                  <label for="plan-stock-limit">سقف موجودی (-1 نامحدود)</label>
-                  <input id="plan-stock-limit" class="input" type="number" min="-1" value="-1" />
-                </div>
-                <div class="field">
-                  <label for="plan-sort">ترتیب نمایش</label>
-                  <input id="plan-sort" class="input" type="number" value="0" />
-                </div>
-                <div class="field">
-                  <label for="plan-is-active">وضعیت</label>
-                  <select id="plan-is-active" class="select">
+                  <label for="st-is-active">وضعیت</label>
+                  <select id="st-is-active" class="select">
                     <option value="1">فعال</option>
                     <option value="0">غیرفعال</option>
                   </select>
                 </div>
-                <div class="field full">
-                  <label for="plan-desc">توضیحات</label>
-                  <input id="plan-desc" class="input" />
-                </div>
                 <div class="field full" style="display:flex;flex-direction:row;gap:0.5rem;flex-wrap:wrap;">
-                  <button id="plan-submit-btn" type="submit" class="btn btn-primary">ثبت پلن</button>
-                  <button id="plan-cancel-btn" type="button" class="btn hidden">انصراف از ویرایش</button>
+                  <button id="st-submit-btn" type="submit" class="btn btn-primary">ثبت نوع سرویس</button>
+                  <button id="st-cancel-btn" type="button" class="btn hidden">انصراف از ویرایش</button>
                 </div>
               </form>
             </div>
           </div>
 
           <div class="card" style="margin-top:1rem;">
-            <div class="card-header"><h2 class="card-title">دسته‌بندی‌ها</h2></div>
+            <div class="card-header">
+              <h2 id="plan-form-title" class="card-title">افزودن پلن (سطح ۳)</h2>
+            </div>
+            <form id="plan-form" class="form-grid">
+              <div class="field">
+                <label for="plan-service-type-id">نوع سرویس (سطح ۲)</label>
+                <select id="plan-service-type-id" class="select" required></select>
+              </div>
+              <div class="field">
+                <label for="plan-title">عنوان پلن</label>
+                <input id="plan-title" class="input" required />
+              </div>
+              <div class="field">
+                <label for="plan-price">قیمت (تومان)</label>
+                <input id="plan-price" class="input" type="number" min="0" required />
+              </div>
+              <div class="field">
+                <label for="plan-delivery">نوع تحویل</label>
+                <select id="plan-delivery" class="select">
+                  <option value="auto_stock">تحویل آنی (انبار)</option>
+                  <option value="manual">تحویل دستی</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="plan-gift-id">پلن هدیه (اختیاری)</label>
+                <select id="plan-gift-id" class="select"></select>
+              </div>
+              <div class="field">
+                <label for="plan-stock-limit">سقف موجودی (-1 نامحدود)</label>
+                <input id="plan-stock-limit" class="input" type="number" min="-1" value="-1" />
+              </div>
+              <div class="field">
+                <label for="plan-sort">ترتیب نمایش</label>
+                <input id="plan-sort" class="input" type="number" value="0" />
+              </div>
+              <div class="field">
+                <label for="plan-is-active">وضعیت</label>
+                <select id="plan-is-active" class="select">
+                  <option value="1">فعال</option>
+                  <option value="0">غیرفعال</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="plan-desc">توضیحات</label>
+                <input id="plan-desc" class="input" />
+              </div>
+              <div class="field full" style="display:flex;flex-direction:row;gap:0.5rem;flex-wrap:wrap;">
+                <button id="plan-submit-btn" type="submit" class="btn btn-primary">ثبت پلن</button>
+                <button id="plan-cancel-btn" type="button" class="btn hidden">انصراف از ویرایش</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header"><h2 class="card-title">دسته‌بندی‌ها (سطح ۱)</h2></div>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th>عنوان</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
@@ -297,10 +347,20 @@
           </div>
 
           <div class="card" style="margin-top:1rem;">
-            <div class="card-header"><h2 class="card-title">پلن‌ها</h2></div>
+            <div class="card-header"><h2 class="card-title">انواع سرویس (سطح ۲)</h2></div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>عنوان</th><th>دسته</th><th>قیمت</th><th>تحویل</th><th>موجودی</th><th>هدیه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <thead><tr><th>عنوان</th><th>دسته‌بندی</th><th>ترتیب</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                <tbody id="service-types-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:1rem;">
+            <div class="card-header"><h2 class="card-title">پلن‌ها (سطح ۳)</h2></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>عنوان</th><th>دسته / سرویس</th><th>قیمت</th><th>تحویل</th><th>موجودی</th><th>هدیه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                 <tbody id="plans-tbody"></tbody>
               </table>
             </div>
@@ -372,9 +432,17 @@
                 <label for="set-card-number">شماره کارت</label>
                 <input id="set-card-number" class="input mono" />
               </div>
-              <div class="field full">
+              <div class="field">
                 <label for="set-card-owner">نام صاحب کارت</label>
                 <input id="set-card-owner" class="input" />
+              </div>
+              <div class="field">
+                <label for="set-support-username">آیدی پشتیبانی (بدون یا با @)</label>
+                <input id="set-support-username" class="input mono" placeholder="@support" />
+              </div>
+              <div class="field full">
+                <label for="set-support-text">متن بخش پشتیبانی ربات</label>
+                <textarea id="set-support-text" class="textarea" style="min-height:80px;" placeholder="پاسخگویی همه‌روزه از ۹ تا ۲۳..."></textarea>
               </div>
               <div class="field full" style="display:flex;flex-direction:row;gap:0.75rem;flex-wrap:wrap;">
                 <button type="submit" class="btn btn-primary">ذخیره تنظیمات</button>

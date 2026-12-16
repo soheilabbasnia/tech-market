@@ -9,6 +9,7 @@ import { categoriesRoutes } from './routes/categories';
 import { inventoryRoutes } from './routes/inventory';
 import { ordersRoutes } from './routes/orders';
 import { plansRoutes } from './routes/plans';
+import { serviceTypesRoutes } from './routes/serviceTypes';
 import { setupRoutes } from './routes/setup';
 import { webhookRoutes } from './routes/webhook';
 import type { AppContext } from './types';
@@ -54,7 +55,7 @@ app.get('/health', (c) => {
   return c.json({
     status: 'ok',
     service: 'techmarket-worker',
-    version: '0.5.0-beta',
+    version: '0.6.0-beta',
   });
 });
 
@@ -67,6 +68,7 @@ app.use('/api/admin/*', authMiddleware);
 app.route('/api/admin', botSettingsRoutes);
 app.route('/api/admin', accountRoutes);
 app.route('/api/admin', categoriesRoutes);
+app.route('/api/admin', serviceTypesRoutes);
 app.route('/api/admin', plansRoutes);
 app.route('/api/admin', ordersRoutes);
 app.route('/api/admin', inventoryRoutes);

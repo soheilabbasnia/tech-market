@@ -2,7 +2,7 @@
 
 A serverless Telegram store bot for AI subscriptions and digital configs with a separate web admin dashboard, running 100% on the Cloudflare Edge (**Workers**, **D1**, and **Pages**).
 
-**Current Version:** `v0.5.0-beta` (Beta Readiness: Full Admin UI, Bot Store, Atomic Delivery & Security Hardening)
+**Current Version:** `v0.6.0-beta` (3-Level Catalog, Wallet & Instant Pay, Profile, Support & Admin KPIs)
 
 ## Reference Guidelines & Attribution
 

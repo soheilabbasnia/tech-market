@@ -46,7 +46,7 @@ ordersRoutes.get('/orders', async (c) => {
 
   const { results } = await c.env.DB.prepare(
     `SELECT o.id, o.order_code, o.user_telegram_id, o.user_username, o.user_full_name,
-            o.plan_id, o.amount_toman, o.receipt_file_id, o.status,
+            o.plan_id, o.amount_toman, o.payment_method, o.receipt_file_id, o.status,
             o.reviewed_by_admin_id, o.group_message_id, o.created_at, o.updated_at,
             p.title AS plan_title, p.delivery_type,
             a.username AS reviewed_by_username
@@ -60,8 +60,22 @@ ordersRoutes.get('/orders', async (c) => {
     .bind(...bindings, limit, offset)
     .all<OrderAdminView>();
 
+  const [usersAgg, salesAgg] = await Promise.all([
+    c.env.DB.prepare('SELECT COUNT(*) AS total_users FROM bot_users').first<{
+      total_users: number;
+    }>(),
+    c.env.DB.prepare(
+      "SELECT COUNT(*) AS approved_orders, COALESCE(SUM(amount_toman), 0) AS total_sales_toman FROM orders WHERE status = 'approved'"
+    ).first<{ approved_orders: number; total_sales_toman: number }>(),
+  ]);
+
   return c.json({
     orders: results ?? [],
+    kpis: {
+      total_users: usersAgg?.total_users ?? 0,
+      approved_orders: salesAgg?.approved_orders ?? 0,
+      total_sales_toman: salesAgg?.total_sales_toman ?? 0,
+    },
     pagination: { limit, offset },
   });
 });

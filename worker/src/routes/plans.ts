@@ -6,30 +6,45 @@ export const plansRoutes = new Hono<AppContext>();
 
 interface PlanAdminView extends PlanRow {
   category_title: string;
+  service_type_title: string | null;
   available_stock: number;
 }
 
 plansRoutes.get('/plans', async (c) => {
   const categoryIdParam = c.req.query('category_id');
+  const serviceTypeIdParam = c.req.query('service_type_id');
   const bindings: number[] = [];
-  let whereClause = '';
+  const conditions: string[] = [];
 
   if (categoryIdParam !== undefined && categoryIdParam !== '') {
     const categoryId = Number(categoryIdParam);
     if (!Number.isInteger(categoryId) || categoryId <= 0) {
       return c.json({ error: 'Invalid category_id filter' }, 400);
     }
-    whereClause = 'WHERE p.category_id = ?';
+    conditions.push('p.category_id = ?');
     bindings.push(categoryId);
   }
 
+  if (serviceTypeIdParam !== undefined && serviceTypeIdParam !== '') {
+    const serviceTypeId = Number(serviceTypeIdParam);
+    if (!Number.isInteger(serviceTypeId) || serviceTypeId <= 0) {
+      return c.json({ error: 'Invalid service_type_id filter' }, 400);
+    }
+    conditions.push('p.service_type_id = ?');
+    bindings.push(serviceTypeId);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
   const { results } = await c.env.DB.prepare(
-    `SELECT p.id, p.category_id, p.title, p.description, p.price_toman, p.delivery_type,
+    `SELECT p.id, p.category_id, p.service_type_id, p.title, p.description, p.price_toman, p.delivery_type,
             p.gift_plan_id, p.stock_limit, p.is_active, p.sort_order,
             c.title AS category_title,
+            st.title AS service_type_title,
             (SELECT COUNT(*) FROM inventory i WHERE i.plan_id = p.id AND i.status = 'available') AS available_stock
      FROM plans p
      JOIN categories c ON c.id = p.category_id
+     LEFT JOIN service_types st ON st.id = p.service_type_id
      ${whereClause}
      ORDER BY p.sort_order ASC, p.id ASC`
   )
@@ -47,17 +62,21 @@ plansRoutes.post('/plans', async (c) => {
     return c.json({ error: 'Invalid JSON payload' }, 400);
   }
 
-  const categoryId = Number(body.category_id);
-  if (!Number.isInteger(categoryId) || categoryId <= 0) {
-    return c.json({ error: 'Valid category_id is required' }, 400);
+  const serviceTypeId = Number(body.service_type_id);
+  if (!Number.isInteger(serviceTypeId) || serviceTypeId <= 0) {
+    return c.json({ error: 'Valid service_type_id is required' }, 400);
   }
 
-  const category = await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?')
-    .bind(categoryId)
-    .first<{ id: number }>();
-  if (!category) {
-    return c.json({ error: 'Category not found' }, 404);
+  const serviceType = await c.env.DB.prepare(
+    'SELECT id, category_id FROM service_types WHERE id = ?'
+  )
+    .bind(serviceTypeId)
+    .first<{ id: number; category_id: number }>();
+  if (!serviceType) {
+    return c.json({ error: 'Service type not found' }, 404);
   }
+
+  const categoryId = serviceType.category_id;
 
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   if (!title) {
@@ -102,13 +121,14 @@ plansRoutes.post('/plans', async (c) => {
 
   const created = await c.env.DB.prepare(
     `INSERT INTO plans (
-       category_id, title, description, price_toman, delivery_type,
+       category_id, service_type_id, title, description, price_toman, delivery_type,
        gift_plan_id, stock_limit, is_active, sort_order
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     RETURNING id, category_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order`
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id, category_id, service_type_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order`
   )
     .bind(
       categoryId,
+      serviceTypeId,
       title,
       description,
       priceToman,
@@ -138,7 +158,7 @@ plansRoutes.put('/plans/:id', async (c) => {
   }
 
   const existing = await c.env.DB.prepare(
-    'SELECT id, category_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order FROM plans WHERE id = ?'
+    'SELECT id, category_id, service_type_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order FROM plans WHERE id = ?'
   )
     .bind(planId)
     .first<PlanRow>();
@@ -155,7 +175,22 @@ plansRoutes.put('/plans/:id', async (c) => {
   }
 
   let nextCategoryId = existing.category_id;
-  if ('category_id' in body) {
+  let nextServiceTypeId = existing.service_type_id;
+
+  if ('service_type_id' in body && body.service_type_id !== null && body.service_type_id !== '') {
+    const parsedType = Number(body.service_type_id);
+    if (!Number.isInteger(parsedType) || parsedType <= 0) {
+      return c.json({ error: 'Invalid service_type_id' }, 400);
+    }
+    const st = await c.env.DB.prepare('SELECT id, category_id FROM service_types WHERE id = ?')
+      .bind(parsedType)
+      .first<{ id: number; category_id: number }>();
+    if (!st) {
+      return c.json({ error: 'Service type not found' }, 404);
+    }
+    nextServiceTypeId = st.id;
+    nextCategoryId = st.category_id;
+  } else if ('category_id' in body) {
     const parsedCat = Number(body.category_id);
     if (!Number.isInteger(parsedCat) || parsedCat <= 0) {
       return c.json({ error: 'Invalid category_id' }, 400);
@@ -230,13 +265,14 @@ plansRoutes.put('/plans/:id', async (c) => {
 
   const updated = await c.env.DB.prepare(
     `UPDATE plans
-     SET category_id = ?, title = ?, description = ?, price_toman = ?,
+     SET category_id = ?, service_type_id = ?, title = ?, description = ?, price_toman = ?,
          delivery_type = ?, gift_plan_id = ?, stock_limit = ?, is_active = ?, sort_order = ?
      WHERE id = ?
-     RETURNING id, category_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order`
+     RETURNING id, category_id, service_type_id, title, description, price_toman, delivery_type, gift_plan_id, stock_limit, is_active, sort_order`
   )
     .bind(
       nextCategoryId,
+      nextServiceTypeId,
       nextTitle,
       nextDescription,
       nextPrice,

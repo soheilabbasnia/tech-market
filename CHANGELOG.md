@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0-beta] - 2026-12-16
+
+### Added
+- **3-Level Catalog Hierarchy (`0003_three_level_and_wallet.sql`):**
+  - Added `service_types` table (Level 2) between `categories` (Level 1) and `plans` (Level 3, linked via `service_type_id`).
+  - Added `GET/POST/PUT /api/admin/service-types` and updated `/api/admin/plans` and `/web` Catalog UI to manage all 3 levels.
+- **Bot Users, Wallet & Instant Payment:**
+  - Added `bot_users` and `wallet_topups` tables plus `payment_method` (`card` | `wallet`) on `orders`.
+  - Upgraded `/start` main menu with direct Level-1 categories, `💰 کیف پول`, `👤 پروفایل`, and `🎧 پشتیبانی`.
+  - Added wallet top-up flow (preset & custom amounts, receipt upload, `topup_approve:` / `topup_reject:` admin group callbacks with atomic balance crediting) and instant wallet checkout (`order_wallet:<plan_id>`) with immediate `deliverOrderItems()`.
+  - Added user profile view (stats, recent orders, re-viewing delivered items) and configurable support info (`support_text`, `support_username`).
+- **Orders KPI Summary Bar (`/web` & `GET /api/admin/orders`):**
+  - Displays total bot users, approved orders count, and total approved sales in Toman with Persian numerals (`۰-۹`).
+
 ## [0.5.0-beta] - 2026-12-16
 
 ### Added

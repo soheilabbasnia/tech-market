@@ -28,8 +28,10 @@ const ORDER_STATUS_LABELS = {
 let activeSection = 'orders';
 let currentReceiptObjectUrl = null;
 let cachedCategories = [];
+let cachedServiceTypes = [];
 let cachedPlans = [];
 let editingCategoryId = null;
+let editingServiceTypeId = null;
 let editingPlanId = null;
 
 // DOM Elements
@@ -129,6 +131,16 @@ async function loadOrders() {
   const status = document.getElementById('orders-status-filter')?.value || '';
   const query = status ? `?status=${encodeURIComponent(status)}&limit=50` : '?limit=50';
   const data = await api(`/api/admin/orders${query}`);
+
+  if (data.kpis) {
+    const usersEl = document.getElementById('orders-kpi-users');
+    const approvedEl = document.getElementById('orders-kpi-approved');
+    const salesEl = document.getElementById('orders-kpi-sales');
+    if (usersEl) usersEl.textContent = formatPersianNumber(data.kpis.total_users ?? 0);
+    if (approvedEl) approvedEl.textContent = formatPersianNumber(data.kpis.approved_orders ?? 0);
+    if (salesEl) salesEl.textContent = formatToman(data.kpis.total_sales_toman ?? 0);
+  }
+
   const tbody = document.getElementById('orders-tbody');
   if (!tbody) return;
   tbody.replaceChildren();
@@ -236,13 +248,36 @@ function startEditCategory(cat) {
   document.getElementById('category-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+function resetServiceTypeForm() {
+  editingServiceTypeId = null;
+  document.getElementById('service-type-form')?.reset();
+  document.getElementById('st-sort').value = '0';
+  document.getElementById('st-is-active').value = '1';
+  document.getElementById('st-form-title').textContent = 'افزودن نوع سرویس (سطح ۲)';
+  document.getElementById('st-submit-btn').textContent = 'ثبت نوع سرویس';
+  document.getElementById('st-cancel-btn')?.classList.add('hidden');
+}
+
+function startEditServiceType(st) {
+  editingServiceTypeId = st.id;
+  document.getElementById('st-category-id').value = String(st.category_id);
+  document.getElementById('st-title').value = st.title || '';
+  document.getElementById('st-emoji').value = st.emoji || '';
+  document.getElementById('st-sort').value = String(st.sort_order ?? 0);
+  document.getElementById('st-is-active').value = String(st.is_active ? 1 : 0);
+  document.getElementById('st-form-title').textContent = `ویرایش نوع سرویس (#${toPersianDigits(st.id)})`;
+  document.getElementById('st-submit-btn').textContent = 'ذخیره تغییرات';
+  document.getElementById('st-cancel-btn')?.classList.remove('hidden');
+  document.getElementById('service-type-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function resetPlanForm() {
   editingPlanId = null;
   document.getElementById('plan-form')?.reset();
   document.getElementById('plan-stock-limit').value = '-1';
   document.getElementById('plan-sort').value = '0';
   document.getElementById('plan-is-active').value = '1';
-  document.getElementById('plan-form-title').textContent = 'افزودن پلن';
+  document.getElementById('plan-form-title').textContent = 'افزودن پلن (سطح ۳)';
   document.getElementById('plan-submit-btn').textContent = 'ثبت پلن';
   document.getElementById('plan-cancel-btn')?.classList.add('hidden');
   populateGiftSelect(null);
@@ -251,7 +286,9 @@ function resetPlanForm() {
 function startEditPlan(plan) {
   editingPlanId = plan.id;
   populateGiftSelect(plan.id);
-  document.getElementById('plan-category-id').value = String(plan.category_id);
+  if (plan.service_type_id) {
+    document.getElementById('plan-service-type-id').value = String(plan.service_type_id);
+  }
   document.getElementById('plan-title').value = plan.title || '';
   document.getElementById('plan-price').value = String(plan.price_toman ?? 0);
   document.getElementById('plan-delivery').value = plan.delivery_type || 'auto_stock';
@@ -266,21 +303,34 @@ function startEditPlan(plan) {
   document.getElementById('plan-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-// 2. Categories & Plans
+// 2. Categories, Service Types & Plans
 async function loadCatalog() {
-  const [catData, planData] = await Promise.all([
+  const [catData, stData, planData] = await Promise.all([
     api('/api/admin/categories'),
+    api('/api/admin/service-types'),
     api('/api/admin/plans'),
   ]);
   cachedCategories = catData.categories || [];
+  cachedServiceTypes = stData.service_types || [];
   cachedPlans = planData.plans || [];
 
-  // Populate category select in Plan form
-  const planCatSelect = document.getElementById('plan-category-id');
-  if (planCatSelect) {
-    planCatSelect.replaceChildren();
+  // Populate category select in Service Type form
+  const stCatSelect = document.getElementById('st-category-id');
+  if (stCatSelect) {
+    stCatSelect.replaceChildren();
     for (const c of cachedCategories) {
-      planCatSelect.appendChild(el('option', { value: String(c.id) }, `${c.emoji || ''} ${c.title}`));
+      stCatSelect.appendChild(el('option', { value: String(c.id) }, `${c.emoji || ''} ${c.title}`));
+    }
+  }
+
+  // Populate service_type_id select in Plan form
+  const planStSelect = document.getElementById('plan-service-type-id');
+  if (planStSelect) {
+    planStSelect.replaceChildren();
+    for (const st of cachedServiceTypes) {
+      planStSelect.appendChild(
+        el('option', { value: String(st.id) }, `${st.category_title} ← ${st.emoji || ''} ${st.title}`)
+      );
     }
   }
 
@@ -320,6 +370,40 @@ async function loadCatalog() {
     }
   }
 
+  // Render Service Types table
+  const stBody = document.getElementById('service-types-tbody');
+  if (stBody) {
+    stBody.replaceChildren();
+    for (const st of cachedServiceTypes) {
+      const tr = el('tr');
+      tr.appendChild(el('td', {}, `${st.emoji || '🔹'} ${st.title}`));
+      tr.appendChild(el('td', {}, st.category_title));
+      tr.appendChild(el('td', {}, toPersianDigits(st.sort_order)));
+      const stTd = el('td');
+      stTd.appendChild(
+        el('span', { class: `badge ${st.is_active ? 'badge-success' : 'badge-danger'}` }, st.is_active ? 'فعال' : 'غیرفعال')
+      );
+      tr.appendChild(stTd);
+
+      const actTd = el('td', { style: 'display:flex;gap:0.35rem;' });
+      const editBtn = el('button', { type: 'button', class: 'btn btn-sm' }, 'ویرایش');
+      editBtn.addEventListener('click', () => startEditServiceType(st));
+      const toggleBtn = el('button', { type: 'button', class: 'btn btn-sm' }, st.is_active ? 'غیرفعال‌سازی' : 'فعال‌سازی');
+      toggleBtn.addEventListener('click', async () => {
+        await api(`/api/admin/service-types/${st.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ is_active: st.is_active ? 0 : 1 }),
+        });
+        showToast('وضعیت نوع سرویس به‌روزرسانی شد.');
+        await loadCatalog();
+      });
+      actTd.appendChild(editBtn);
+      actTd.appendChild(toggleBtn);
+      tr.appendChild(actTd);
+      stBody.appendChild(tr);
+    }
+  }
+
   // Render Plans table
   const planBody = document.getElementById('plans-tbody');
   if (planBody) {
@@ -327,7 +411,9 @@ async function loadCatalog() {
     for (const p of cachedPlans) {
       const tr = el('tr');
       tr.appendChild(el('td', {}, p.title));
-      tr.appendChild(el('td', {}, p.category_title));
+      tr.appendChild(
+        el('td', {}, p.service_type_title ? `${p.category_title} / ${p.service_type_title}` : p.category_title)
+      );
       tr.appendChild(el('td', {}, formatToman(p.price_toman)));
       tr.appendChild(el('td', {}, p.delivery_type === 'auto_stock' ? 'تحویل آنی' : 'دستی'));
       tr.appendChild(
@@ -435,6 +521,8 @@ async function loadBotSettings() {
   document.getElementById('set-admin-2').value = s.admin_2_id || '';
   document.getElementById('set-card-number').value = s.card_number || '';
   document.getElementById('set-card-owner').value = s.card_owner || '';
+  document.getElementById('set-support-username').value = s.support_username || '';
+  document.getElementById('set-support-text').value = s.support_text || '';
   document.getElementById('webhook-status-badge').textContent = s.webhook_configured
     ? 'وب‌هوک متصل است'
     : 'وب‌هوک متصل نیست';
@@ -571,7 +659,38 @@ document.getElementById('orders-refresh-btn')?.addEventListener('click', loadOrd
 document.getElementById('inventory-plan-select')?.addEventListener('change', loadInventoryItems);
 
 document.getElementById('cat-cancel-btn')?.addEventListener('click', resetCategoryForm);
+document.getElementById('st-cancel-btn')?.addEventListener('click', resetServiceTypeForm);
 document.getElementById('plan-cancel-btn')?.addEventListener('click', resetPlanForm);
+
+document.getElementById('service-type-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const payload = {
+      category_id: Number(document.getElementById('st-category-id').value),
+      title: document.getElementById('st-title').value,
+      emoji: document.getElementById('st-emoji').value,
+      sort_order: Number(document.getElementById('st-sort').value || 0),
+      is_active: Number(document.getElementById('st-is-active').value),
+    };
+    if (editingServiceTypeId !== null) {
+      await api(`/api/admin/service-types/${editingServiceTypeId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      showToast('نوع سرویس ویرایش شد.');
+    } else {
+      await api('/api/admin/service-types', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      showToast('نوع سرویس ایجاد شد.');
+    }
+    resetServiceTypeForm();
+    await loadCatalog();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
 
 document.getElementById('category-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -607,7 +726,7 @@ document.getElementById('plan-form')?.addEventListener('submit', async (e) => {
   try {
     const giftVal = document.getElementById('plan-gift-id').value;
     const payload = {
-      category_id: Number(document.getElementById('plan-category-id').value),
+      service_type_id: Number(document.getElementById('plan-service-type-id').value),
       title: document.getElementById('plan-title').value,
       description: document.getElementById('plan-desc').value,
       price_toman: Number(document.getElementById('plan-price').value),
@@ -663,6 +782,8 @@ document.getElementById('settings-form')?.addEventListener('submit', async (e) =
       admin_2_id: document.getElementById('set-admin-2').value,
       card_number: document.getElementById('set-card-number').value,
       card_owner: document.getElementById('set-card-owner').value,
+      support_username: document.getElementById('set-support-username').value,
+      support_text: document.getElementById('set-support-text').value,
     };
     const tokenVal = document.getElementById('set-bot-token').value.trim();
     if (tokenVal) payload.bot_token = tokenVal;
